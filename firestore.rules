@@ -1,0 +1,402 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(v) {
+      return v is timestamp && v <= request.time;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidPublicProfile(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.displayName is string &&
+             data.displayName.size() >= 2 &&
+             data.displayName.size() <= 30 &&
+             isValidOptionalString(data, 'avatarData', 140000) &&
+             isValidOptionalString(data, 'country', 6) &&
+             isValidOptionalString(data, 'renamedFrom', 30) &&
+             data.lastNameChangeMillis is int &&
+             data.lastNameChangeMillis >= 0 &&
+             data.postsCount is int &&
+             data.postsCount >= 0 &&
+             data.repliesCount is int &&
+             data.repliesCount >= 0 &&
+             data.totalReactions is int &&
+             data.totalReactions >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPost(data) {
+      return data.authorUid is string &&
+             data.authorUid.size() >= 1 &&
+             data.authorUid.size() <= 128 &&
+             isValidOptionalString(data, 'parentId', 128) &&
+             isValidOptionalString(data, 'replyToId', 128) &&
+             data.authorName is string &&
+             data.authorName.size() >= 1 &&
+             data.authorName.size() <= 30 &&
+             isValidOptionalString(data, 'authorAvatar', 140000) &&
+             isValidOptionalString(data, 'country', 6) &&
+             isValidOptionalString(data, 'renamedFrom', 30) &&
+             data.subject is string &&
+             data.subject.size() <= 160 &&
+             data.content is string &&
+             data.content.size() <= 4000 &&
+             (!('media' in data) || (data.media is list && data.media.size() <= 4)) &&
+             (!('quoted' in data) || (data.quoted is map)) &&
+             (!('reportsCount' in data) || (data.reportsCount is int && data.reportsCount >= 0)) &&
+             data.reactionsCount is int &&
+             data.reactionsCount >= 0 &&
+             data.reactionsCount <= 1000000 &&
+             data.repliesCount is int &&
+             data.repliesCount >= 0 &&
+             data.repliesCount <= 1000000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotification(data, recipientUid) {
+      return data.recipientUid is string &&
+             data.recipientUid == recipientUid &&
+             data.fromUid is string &&
+             data.fromUid.size() >= 1 &&
+             data.fromUid.size() <= 128 &&
+             data.fromName is string &&
+             data.fromName.size() >= 1 &&
+             data.fromName.size() <= 30 &&
+             data.type is string &&
+             data.type in ['reply_to_post', 'reply_to_reply', 'reaction', 'quote'] &&
+             data.postId is string &&
+             data.postId.size() >= 1 &&
+             data.postId.size() <= 128 &&
+             isValidOptionalString(data, 'replyId', 128) &&
+             data.content is string &&
+             data.content.size() <= 200 &&
+             data.isReadFlag is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // 1. Private user account metadata (PII isolated to owner)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll(['userId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'createdAt', 'updatedAt']) &&
+                       isValidOptionalString(incoming(), 'email', 200) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidOptionalString(incoming(), 'email', 200) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // User-scoped subscriptions
+      match /subscriptions/{targetUid} {
+        allow get: if isOwner(userId) && isValidId(targetUid);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(targetUid) &&
+                         incoming().userId == userId &&
+                         incoming().targetUid == targetUid &&
+                         incoming().targetName is string &&
+                         incoming().targetName.size() >= 1 &&
+                         incoming().targetName.size() <= 30 &&
+                         incoming().keys().hasAll(['userId', 'targetUid', 'targetName', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'targetUid', 'targetName', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(targetUid) &&
+                         incoming().userId == existing().userId &&
+                         incoming().targetUid == existing().targetUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().targetName is string &&
+                         incoming().targetName.size() >= 1 &&
+                         incoming().targetName.size() <= 30 &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['targetName', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(targetUid);
+      }
+
+      // User-scoped notifications inbox
+      match /notifications/{notifId} {
+        allow get: if isOwner(userId) && isValidId(notifId);
+        allow list: if isOwner(userId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(notifId) &&
+                         incoming().fromUid == request.auth.uid &&
+                         incoming().recipientUid == userId &&
+                         incoming().isReadFlag == false &&
+                         incoming().keys().hasAll(['recipientUid', 'fromUid', 'fromName', 'type', 'postId', 'content', 'isReadFlag', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['recipientUid', 'fromUid', 'fromName', 'type', 'postId', 'replyId', 'content', 'isReadFlag', 'createdAt', 'updatedAt']) &&
+                         isValidNotification(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(notifId) &&
+                         isValidNotification(incoming(), userId) &&
+                         incoming().recipientUid == existing().recipientUid &&
+                         incoming().fromUid == existing().fromUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['isReadFlag', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(notifId);
+      }
+      // Per-user bookmarks (saved posts)
+      match /bookmarks/{postId} {
+        allow get: if isOwner(userId) && isValidId(postId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(postId) &&
+                         incoming().userId == userId &&
+                         incoming().postId == postId &&
+                         incoming().keys().hasAll(['userId', 'postId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'postId', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(postId);
+      }
+
+      // Per-user blocked users (UGC safety)
+      match /blocked_users/{blockedUid} {
+        allow get: if isOwner(userId) && isValidId(blockedUid);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(blockedUid) &&
+                         incoming().userId == userId &&
+                         incoming().blockedUid == blockedUid &&
+                         incoming().keys().hasAll(['userId', 'blockedUid', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'blockedUid', 'blockedName', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(blockedUid);
+      }
+    }
+
+    // 5. UGC Content & User Reports (create-only by signed-in users, auto-flagging supported)
+    match /reports/{reportId} {
+      allow get, list, update, delete: if false;
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().reporterUid == request.auth.uid &&
+                       isValidOptionalString(incoming(), 'postId', 128) &&
+                       isValidOptionalString(incoming(), 'targetUid', 128) &&
+                       isValidOptionalString(incoming(), 'targetName', 50) &&
+                       incoming().reason is string &&
+                       incoming().reason in ['spam', 'harassment', 'misinformation', 'inappropriate', 'other'] &&
+                       isValidOptionalString(incoming(), 'details', 500) &&
+                       incoming().keys().hasAll(['reporterUid', 'reason', 'createdAt']) &&
+                       incoming().keys().hasOnly(['reporterUid', 'postId', 'targetUid', 'targetName', 'reason', 'details', 'createdAt']) &&
+                       isValidTimestamp(incoming().createdAt);
+    }
+
+    // 6. Direct Messaging Conversations (strictly isolated to the 2 participants)
+    match /conversations/{convId} {
+      allow get: if isSignedIn() && isValidId(convId) && request.auth.uid in existing().participants;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participants;
+
+      allow create: if isSignedIn() &&
+                       isValidId(convId) &&
+                       incoming().participants is list &&
+                       incoming().participants.size() == 2 &&
+                       request.auth.uid in incoming().participants &&
+                       incoming().lastMessage is string &&
+                       incoming().lastMessage.size() <= 300 &&
+                       incoming().lastSenderUid == request.auth.uid &&
+                       incoming().keys().hasAll(['participants', 'participantNames', 'lastMessage', 'lastSenderUid', 'updatedAt', 'createdAt']) &&
+                       incoming().keys().hasOnly(['participants', 'participantNames', 'lastMessage', 'lastSenderUid', 'updatedAt', 'createdAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isSignedIn() &&
+                       isValidId(convId) &&
+                       request.auth.uid in existing().participants &&
+                       incoming().participants == existing().participants &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().lastMessage is string &&
+                       incoming().lastMessage.size() <= 300 &&
+                       incoming().lastSenderUid == request.auth.uid &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderUid', 'participantNames', 'updatedAt']);
+
+      allow delete: if false;
+
+      match /messages/{msgId} {
+        allow get, list: if isSignedIn() &&
+                          isValidId(convId) &&
+                          request.auth.uid in get(/databases/$(database)/documents/conversations/$(convId)).data.participants;
+
+        allow create: if isSignedIn() &&
+                         isValidId(convId) &&
+                         isValidId(msgId) &&
+                         request.auth.uid in get(/databases/$(database)/documents/conversations/$(convId)).data.participants &&
+                         incoming().senderUid == request.auth.uid &&
+                         incoming().text is string &&
+                         incoming().text.size() >= 1 &&
+                         incoming().text.size() <= 2000 &&
+                         incoming().keys().hasAll(['senderUid', 'senderName', 'text', 'createdAt']) &&
+                         incoming().keys().hasOnly(['senderUid', 'senderName', 'text', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt);
+
+        allow update: if false;
+        allow delete: if isSignedIn() &&
+                         isValidId(convId) &&
+                         isValidId(msgId) &&
+                         existing().senderUid == request.auth.uid;
+      }
+    }
+
+    // 2. Non-PII public profiles for stats & top authors leaderboard
+    match /public_profiles/{userId} {
+      allow get, list: if isSignedIn();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'lastNameChangeMillis', 'postsCount', 'repliesCount', 'totalReactions', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'avatarData', 'country', 'renamedFrom', 'lastNameChangeMillis', 'postsCount', 'repliesCount', 'totalReactions', 'createdAt', 'updatedAt']) &&
+                       isValidPublicProfile(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidPublicProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isOwner(userId) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'displayName', 'avatarData', 'country', 'renamedFrom',
+                            'lastNameChangeMillis', 'postsCount', 'repliesCount',
+                            'totalReactions', 'updatedAt'
+                          ])) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['totalReactions', 'updatedAt']) &&
+                          (incoming().totalReactions == existing().totalReactions + 1 ||
+                           incoming().totalReactions == existing().totalReactions - 1))
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // 3. Unique username claims keyed by SHA-256 hex of normalized name
+    match /usernames/{usernameKey} {
+      allow get: if isSignedIn() && isValidId(usernameKey);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(usernameKey) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().displayName is string &&
+                       incoming().displayName.size() >= 2 &&
+                       incoming().displayName.size() <= 30 &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(usernameKey) && existing().userId == request.auth.uid;
+    }
+
+    // 4. Global ARQOVEN posts and nested replies
+    match /posts/{postId} {
+      allow get, list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+                       isValidId(postId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().reactionsCount == 0 &&
+                       incoming().repliesCount == 0 &&
+                       incoming().keys().hasAll(['authorUid', 'authorName', 'subject', 'content', 'reactionsCount', 'repliesCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'authorUid', 'parentId', 'replyToId', 'authorName', 'authorAvatar',
+                         'country', 'renamedFrom', 'subject', 'content', 'media', 'quoted',
+                         'reactionsCount', 'repliesCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPost(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(postId) &&
+                       isValidPost(incoming()) &&
+                       incoming().authorUid == existing().authorUid &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action: Author edits own post or propagates rename/avatar
+                         (existing().authorUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'subject', 'content', 'authorName', 'authorAvatar', 'renamedFrom', 'updatedAt'
+                          ])) ||
+                         // Action: Any signed-in user toggles a reaction (±1)
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['reactionsCount', 'updatedAt']) &&
+                          (incoming().reactionsCount == existing().reactionsCount + 1 ||
+                           incoming().reactionsCount == existing().reactionsCount - 1)) ||
+                         // Action: Any signed-in user increments/decrements reply count (±1)
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['repliesCount', 'updatedAt']) &&
+                          (incoming().repliesCount == existing().repliesCount + 1 ||
+                           incoming().repliesCount == existing().repliesCount - 1)) ||
+                         // Action: Any signed-in user increments report count (+1)
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['reportsCount', 'updatedAt']) &&
+                          incoming().reportsCount == (('reportsCount' in existing()) ? existing().reportsCount + 1 : 1))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(postId) && (
+        existing().authorUid == request.auth.uid ||
+        (('reportsCount' in existing()) && existing().reportsCount >= 10)
+      );
+
+      // Per-user reactions (fixes PHP global reacted_me bug)
+      match /reactions/{userId} {
+        allow get: if isOwner(userId) && isValidId(userId);
+        allow list: if false;
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId);
+      }
+    }
+  }
+}

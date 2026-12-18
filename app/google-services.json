@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "666300589289",
+    "project_id": "precise-equator-444112-j4",
+    "storage_bucket": "precise-equator-444112-j4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:666300589289:android:beea13b8828f811e6b3c78",
+        "android_client_info": {
+          "package_name": "com.aistudio.voidboard.xqmkzp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "666300589289-vpj4flo6tska9u1qdqfpa41td7ucul3q.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.voidboard.xqmkzp",
+            "certificate_hash": "4212ec14cfb4704429e4c9d8eb3383119da78a21"
+          }
+        },
+        {
+          "client_id": "666300589289-qfrlh8ruojljainirei4r0slkmrn0bu8.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBS97Xx4je924dHycEimTCY6glw9MA5Oho"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "666300589289-qfrlh8ruojljainirei4r0slkmrn0bu8.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

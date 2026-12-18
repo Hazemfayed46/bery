@@ -1,0 +1,6 @@
+{
+  "name": "bery",
+  "description": "bery — منصة تواصل اجتماعي عربية سوداء كلاسيكية مع خوارزمية الترتيب الأصلية، الردود المتداخلة، التسجيل الصوتي، الإشعارات التفاعلية للهاتف، الدائرة العائمة، وسياسة الخصوصية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

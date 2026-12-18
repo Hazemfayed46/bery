@@ -1,0 +1,120 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account metadata isolated strictly per owner",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Non-PII public author profile for leaderboard, stats, and 30-day rename tracking",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "avatarData": { "type": "string" },
+        "country": { "type": "string" },
+        "renamedFrom": { "type": "string" },
+        "lastNameChangeMillis": { "type": "integer" },
+        "postsCount": { "type": "integer" },
+        "repliesCount": { "type": "integer" },
+        "totalReactions": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "lastNameChangeMillis", "postsCount", "repliesCount", "totalReactions", "createdAt", "updatedAt"]
+    },
+    "UsernameClaim": {
+      "title": "UsernameClaim",
+      "description": "Unique normalized SHA-256 username reservation document",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "ARQOVEN feed post or nested reply",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string" },
+        "parentId": { "type": "string" },
+        "replyToId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorAvatar": { "type": "string" },
+        "country": { "type": "string" },
+        "renamedFrom": { "type": "string" },
+        "subject": { "type": "string" },
+        "content": { "type": "string" },
+        "media": { "type": "array" },
+        "quoted": { "type": "object" },
+        "reactionsCount": { "type": "integer" },
+        "repliesCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "authorName", "subject", "content", "reactionsCount", "repliesCount", "createdAt", "updatedAt"]
+    },
+    "Reaction": {
+      "title": "Reaction",
+      "description": "Per-user reaction document to prevent double likes",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Per-user follow/subscription entry boosting author posts in ranked feed",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "targetUid": { "type": "string" },
+        "targetName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "targetUid", "targetName", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Per-user reply and reaction notification inbox entry",
+      "type": "object",
+      "properties": {
+        "recipientUid": { "type": "string" },
+        "fromUid": { "type": "string" },
+        "fromName": { "type": "string" },
+        "type": { "type": "string" },
+        "postId": { "type": "string" },
+        "replyId": { "type": "string" },
+        "content": { "type": "string" },
+        "isReadFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientUid", "fromUid", "fromName", "type", "postId", "content", "isReadFlag", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserAccount" }, "description": "Private user account data" },
+    "/users/{userId}/subscriptions/{targetUid}": { "schema": { "$ref": "#/entities/Subscription" }, "description": "User-scoped followed authors" },
+    "/users/{userId}/notifications/{notifId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "User-scoped notifications inbox" },
+    "/public_profiles/{userId}": { "schema": { "$ref": "#/entities/PublicProfile" }, "description": "Non-PII public profile stats and leaderboard" },
+    "/usernames/{usernameKey}": { "schema": { "$ref": "#/entities/UsernameClaim" }, "description": "Unique username reservations keyed by SHA-256 hex" },
+    "/posts/{postId}": { "schema": { "$ref": "#/entities/Post" }, "description": "Global ARQOVEN posts and nested replies" },
+    "/posts/{postId}/reactions/{userId}": { "schema": { "$ref": "#/entities/Reaction" }, "description": "Per-user like marker" }
+  }
+}

@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">bery</string>
+    <string name="tagline">TECHNOLOGY GROUP</string>
+    <string name="nav_feed">الرئيسية</string>
+    <string name="nav_notifications">الإشعارات</string>
+    <string name="nav_settings">الحساب والخصوصية</string>
+    <string name="action_post">نشر</string>
+    <string name="action_reply">رد</string>
+    <string name="action_edit">تعديل</string>
+    <string name="action_share">مشاركة</string>
+    <string name="action_delete">حذف</string>
+    <string name="action_quote">اقتباس</string>
+    <string name="action_repost">إعادة نشر</string>
+    <string name="search_advanced">بحث متقدم</string>
+    <string name="privacy_policy_title">سياسة الخصوصية</string>
+    <string name="notif_channel_social">تفاعلات ومنشورات المتابَعين</string>
+    <string name="notif_channel_deck">المتصفح والنشر السريع</string>
+    <string name="notif_channel_bubble">الدائرة العائمة</string>
+</resources>
