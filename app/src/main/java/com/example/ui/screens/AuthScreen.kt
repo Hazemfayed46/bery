@@ -124,7 +124,7 @@ fun AuthScreen(
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       Image(
-        painter = painterResource(id = R.drawable.bery_icon_v3_1797622378785),
+        painter = painterResource(id = R.drawable.bery_three_feathers_logo_1797627476454),
         contentDescription = "شعار bery",
         contentScale = ContentScale.Crop,
         modifier = Modifier.size(110.dp).scale(pulse).clip(CircleShape),
@@ -149,7 +149,7 @@ fun AuthScreen(
       )
 
       Text(
-        text = "منتدى عربي سريع ومباشر بنقاشات مترابطة ورسائل خاصة وتجربة خالية من التعقيد",
+        text = "منصة حوار عالمية سريعة بنقاشات مترابطة وخوارزميات مخصصة لكل بلد ورسائل مباشرة",
         color = TextSecondary,
         fontSize = 14.5.sp,
         lineHeight = 23.sp,

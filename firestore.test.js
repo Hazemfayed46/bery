@@ -190,3 +190,47 @@ test("Subscriptions and private user account are strictly owner-isolated", async
     alice.collection("users").doc(ALICE).collection("subscriptions").get()
   );
 });
+
+test("Direct messages: participants can create conversation and send messages sequentially", async () => {
+  const alice = testEnv.authenticatedContext(ALICE).firestore();
+  const bob = testEnv.authenticatedContext(BOB).firestore();
+  const charlie = testEnv.authenticatedContext("charlie_uid").firestore();
+  const convId = `${ALICE}_${BOB}`;
+  const t0 = new Date(Date.now() - 2000);
+
+  // Non-existent conversation check succeeds cleanly for signed-in user
+  await assertSucceeds(alice.collection("conversations").doc(convId).get());
+
+  // Create conversation document first
+  await assertSucceeds(
+    alice.collection("conversations").doc(convId).set({
+      participants: [ALICE, BOB],
+      participantNames: { [ALICE]: "Alice", [BOB]: "Bob" },
+      lastMessage: "مرحباً",
+      lastSenderUid: ALICE,
+      createdAt: t0,
+      updatedAt: t0,
+    })
+  );
+
+  // Send message inside committed conversation
+  await assertSucceeds(
+    alice.collection("conversations").doc(convId).collection("messages").doc("m1").set({
+      senderUid: ALICE,
+      senderName: "Alice",
+      text: "مرحباً بك",
+      createdAt: t0,
+    })
+  );
+
+  // Recipient Bob can read messages
+  await assertSucceeds(
+    bob.collection("conversations").doc(convId).collection("messages").get()
+  );
+
+  // Non-participant Charlie cannot read conversation or messages
+  await assertFails(charlie.collection("conversations").doc(convId).get());
+  await assertFails(
+    charlie.collection("conversations").doc(convId).collection("messages").get()
+  );
+});

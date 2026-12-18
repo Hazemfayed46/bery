@@ -222,4 +222,37 @@ class ArqLogicTest {
     assertEquals(ArqRanking.shuffleWithSeed(items, 42L), ArqRanking.shuffleWithSeed(items, 42L))
     assertTrue(ArqRanking.shuffleWithSeed(items, 42L) != ArqRanking.shuffleWithSeed(items, 99L))
   }
+
+  @Test
+  fun globalCountries_andSeedPosts_coverMultipleCountries() {
+    val countries = com.example.arqoven.data.BerySeedPosts.buildSeedPosts().mapNotNull { it.country }.toSet()
+    assertTrue(countries.size >= 5)
+    assertTrue(com.example.arqoven.data.ARQ_COUNTRY_OPTIONS.any { it.code == "ALL" })
+    assertTrue(com.example.arqoven.data.ARQ_COUNTRY_OPTIONS.any { it.code == "JP" })
+    assertTrue(com.example.arqoven.data.ARQ_COUNTRY_OPTIONS.any { it.code == "US" })
+  }
+
+  @Test
+  fun neighborDetection_andTenPercentFeedBlend_workAccurately() {
+    assertTrue(ArqRegions.areNeighbors("EG", "SA"))
+    assertTrue(ArqRegions.areNeighbors("US", "CA"))
+    assertTrue(!ArqRegions.areNeighbors("EG", "EG"))
+
+    data class Item(val id: String, val country: String, val score: Double, val major: Boolean = false)
+
+    val local = (1..18).map { Item("eg_$it", "EG", 10.0) }
+    val neighbors = listOf(Item("sa_1", "SA", 50.0), Item("ae_1", "AE", 40.0), Item("jp_news", "JP", 120.0, major = true))
+    val blended =
+      ArqRanking.blendCountryAndNeighborPosts(
+        allItems = local + neighbors,
+        activeCountry = "EG",
+        countryOf = { it.country },
+        isMajorNews = { it.major },
+        engagementOf = { it.score },
+      )
+    // 18 local + floor(18 / 9) = 2 neighbor/major posts (~10% of feed)
+    assertEquals(20, blended.size)
+    assertEquals(18, blended.count { it.country == "EG" })
+    assertEquals(2, blended.count { it.country != "EG" })
+  }
 }

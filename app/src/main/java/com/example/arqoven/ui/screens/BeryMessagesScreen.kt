@@ -25,10 +25,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -36,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,11 +55,14 @@ import com.example.arqoven.data.BeryConversationDoc
 import com.example.arqoven.data.BeryDirectMessageDoc
 import com.example.arqoven.data.PublicProfileDoc
 import com.example.arqoven.ui.components.ArqAvatarImage
+import com.example.arqoven.ui.components.BeryExpandableText
+import com.example.arqoven.ui.components.BeryVideoCallSheet
 import com.example.arqoven.util.ArqTextUtils
 import com.example.ui.theme.ArqAmber
 import com.example.ui.theme.ArqAmberContainer
 import com.example.ui.theme.ArqAzureLight
 import com.example.ui.theme.CharcoalElevated
+import com.example.ui.theme.FireCoral
 import com.example.ui.theme.GreentextLime
 import com.example.ui.theme.HairlineBorder
 import com.example.ui.theme.ObsidianSurface
@@ -63,11 +70,8 @@ import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.VoidBlack
-
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.outlined.Block
-import com.example.arqoven.ui.components.BeryVideoCallSheet
-import com.example.ui.theme.FireCoral
 
 data class ActiveDmTarget(val userId: String, val displayName: String)
 
@@ -99,9 +103,12 @@ fun BeryMessagesScreen(
     return
   }
 
+  var convLimit by remember { mutableIntStateOf(30) }
+  val visibleConversations = remember(conversations, convLimit) { conversations.take(convLimit) }
+
   val contactSuggestions =
     remember(directoryProfiles, currentUserId) {
-      directoryProfiles.filter { it.userId != currentUserId && !it.userId.startsWith("seed_") }.take(20)
+      directoryProfiles.filter { it.userId != currentUserId }.take(30)
     }
 
   Box(modifier = modifier.fillMaxSize().background(VoidBlack)) {
@@ -189,7 +196,7 @@ fun BeryMessagesScreen(
           }
         }
       } else {
-        items(conversations, key = { it.id }) { conv ->
+        items(visibleConversations, key = { it.id }) { conv ->
           val otherUid = conv.participants.firstOrNull { it != currentUserId } ?: return@items
           val otherName = conv.participantNames[otherUid].orEmpty().ifBlank { "عضو" }
           val timeLabel = ArqTextUtils.formatRelativeTimeArabic(conv.updatedAt?.time ?: 0L)
@@ -228,6 +235,23 @@ fun BeryMessagesScreen(
             }
           }
         }
+        if (conversations.size > visibleConversations.size) {
+          item(key = "conv_load_more") {
+            Box(
+              modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              OutlinedButton(
+                onClick = { convLimit += 30 },
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = ArqAzureLight),
+                modifier = Modifier.testTag("dm_conv_load_more"),
+              ) {
+                Text("عرض المزيد (${visibleConversations.size} من ${conversations.size})", fontWeight = FontWeight.SemiBold)
+              }
+            }
+          }
+        }
       }
     }
   }
@@ -247,11 +271,15 @@ private fun BeryChatThreadView(
   BackHandler(onBack = onBack)
   var draft by remember { mutableStateOf("") }
   var showVideoCall by remember { mutableStateOf(false) }
+  var msgLimit by remember(target.userId) { mutableIntStateOf(30) }
+  val visibleMessages = remember(messages, msgLimit) {
+    if (messages.size > msgLimit) messages.takeLast(msgLimit) else messages
+  }
   val listState = rememberLazyListState()
 
-  LaunchedEffect(messages.size) {
-    if (messages.isNotEmpty()) {
-      listState.animateScrollToItem(messages.lastIndex)
+  LaunchedEffect(visibleMessages.size) {
+    if (visibleMessages.isNotEmpty()) {
+      listState.animateScrollToItem(visibleMessages.lastIndex)
     }
   }
 
@@ -316,14 +344,28 @@ private fun BeryChatThreadView(
           .align(Alignment.CenterHorizontally)
           .fillMaxWidth(),
     ) {
-      if (messages.isEmpty()) {
+      if (visibleMessages.isEmpty()) {
         item {
           Box(modifier = Modifier.fillParentMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) {
             Text("ابدأ الحديث برسالة ترحيبية", color = TextMuted, fontSize = 13.sp)
           }
         }
       } else {
-        items(messages, key = { it.id.ifBlank { "${it.senderUid}_${it.createdAt?.time}" } }) { msg ->
+        if (messages.size > visibleMessages.size) {
+          item(key = "load_older_messages") {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+              OutlinedButton(
+                onClick = { msgLimit += 30 },
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = ArqAzureLight),
+                modifier = Modifier.testTag("dm_load_more_messages"),
+              ) {
+                Text("عرض رسائل أقدم (${visibleMessages.size} من ${messages.size})", fontSize = 12.sp)
+              }
+            }
+          }
+        }
+        items(visibleMessages, key = { it.id.ifBlank { "${it.senderUid}_${it.createdAt?.time}" } }) { msg ->
           val isMine = msg.senderUid == currentUserId
           Row(
             modifier = Modifier.fillMaxWidth(),
@@ -341,7 +383,11 @@ private fun BeryChatThreadView(
               modifier = Modifier.widthIn(max = 280.dp),
             ) {
               Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Text(msg.text, color = TextPrimary, fontSize = 14.sp, lineHeight = 20.sp)
+                BeryExpandableText(
+                  text = msg.text,
+                  style = TextStyle(color = TextPrimary, fontSize = 14.sp, lineHeight = 20.sp),
+                  collapsedMaxLines = 6,
+                )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                   text = ArqTextUtils.formatRelativeTimeArabic(msg.createdAt?.time ?: 0L),

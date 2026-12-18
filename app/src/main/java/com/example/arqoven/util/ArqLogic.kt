@@ -38,9 +38,38 @@ object ArqRegions {
         ),
     )
 
+  private val neighborGroups: Map<String, Set<String>> =
+    mapOf(
+      "SA" to setOf("AE", "KW", "QA", "BH", "OM", "EG", "JO", "IQ", "YE"),
+      "EG" to setOf("SA", "AE", "SD", "LY", "JO", "PS", "MA", "LB"),
+      "AE" to setOf("SA", "OM", "QA", "BH", "KW", "EG", "JO"),
+      "MA" to setOf("DZ", "TN", "EG", "ES", "FR"),
+      "US" to setOf("CA", "MX", "GB"),
+      "CA" to setOf("US", "GB", "FR"),
+      "GB" to setOf("IE", "FR", "DE", "US", "CA"),
+      "DE" to setOf("FR", "AT", "NL", "PL", "GB", "ES"),
+      "FR" to setOf("DE", "ES", "IT", "BE", "GB", "MA"),
+      "ES" to setOf("FR", "PT", "MA", "BR"),
+      "JP" to setOf("KR", "IN", "US"),
+      "KR" to setOf("JP", "IN", "US"),
+      "TR" to setOf("DE", "SA", "EG", "AE", "FR"),
+      "BR" to setOf("ES", "US", "MX"),
+      "IN" to setOf("AE", "SA", "JP", "KR", "GB"),
+    )
+
   fun getRegion(countryCode: String?): String? {
     val code = countryCode?.trim()?.uppercase(Locale.ROOT) ?: return null
     return regions.entries.firstOrNull { code in it.value }?.key
+  }
+
+  fun areNeighbors(countryA: String?, countryB: String?): Boolean {
+    val a = countryA?.trim()?.uppercase(Locale.ROOT) ?: return false
+    val b = countryB?.trim()?.uppercase(Locale.ROOT) ?: return false
+    if (a == b || a.length != 2 || b.length != 2) return false
+    if (neighborGroups[a]?.contains(b) == true || neighborGroups[b]?.contains(a) == true) return true
+    val regA = getRegion(a)
+    val regB = getRegion(b)
+    return regA != null && regA == regB
   }
 
   fun countryFlagEmoji(countryCode: String?): String {
@@ -53,6 +82,40 @@ object ArqRegions {
 }
 
 object ArqRanking {
+  /**
+   * Builds each country's feed from its local content + up to 10% content from
+   * neighboring countries or major high-engagement news.
+   */
+  fun <T> blendCountryAndNeighborPosts(
+    allItems: List<T>,
+    activeCountry: String?,
+    countryOf: (T) -> String?,
+    isAlwaysIncluded: (T) -> Boolean = { false },
+    isMajorNews: (T) -> Boolean,
+    engagementOf: (T) -> Double,
+  ): List<T> {
+    val target = activeCountry?.trim()?.uppercase(Locale.ROOT)?.takeIf { it.length == 2 } ?: return allItems
+    val localItems = allItems.filter { isAlwaysIncluded(it) || countryOf(it).equals(target, ignoreCase = true) }
+    val outsideItems = allItems.filter { !isAlwaysIncluded(it) && !countryOf(it).equals(target, ignoreCase = true) }
+    if (outsideItems.isEmpty()) return localItems
+
+    val neighborOrMajor =
+      outsideItems
+        .filter { isMajorNews(it) || ArqRegions.areNeighbors(target, countryOf(it)) }
+        .sortedByDescending { item ->
+          val neighborBonus = if (ArqRegions.areNeighbors(target, countryOf(item))) 40.0 else 0.0
+          val majorBonus = if (isMajorNews(item)) 25.0 else 0.0
+          neighborBonus + majorBonus + engagementOf(item)
+        }
+        .ifEmpty { outsideItems.sortedByDescending(engagementOf) }
+
+    if (localItems.isEmpty()) {
+      return neighborOrMajor
+    }
+    // 10% neighbor/major-news share -> ~1 external post per 9 local posts (minimum 1 if available)
+    val externalQuota = (localItems.size / 9).coerceAtLeast(1)
+    return localItems + neighborOrMajor.take(externalQuota)
+  }
   /**
    * Upgraded smart feed ranking score matching ARQOVEN's algorithm
    * with deterministic per-post jitter so scrolling never jumps unpredictably.

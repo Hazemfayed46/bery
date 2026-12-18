@@ -236,7 +236,7 @@ service cloud.firestore {
 
     // 6. Direct Messaging Conversations (strictly isolated to the 2 participants)
     match /conversations/{convId} {
-      allow get: if isSignedIn() && isValidId(convId) && request.auth.uid in existing().participants;
+      allow get: if isSignedIn() && isValidId(convId) && (resource == null || request.auth.uid in existing().participants);
       allow list: if isSignedIn() && request.auth.uid in resource.data.participants;
 
       allow create: if isSignedIn() &&
@@ -268,11 +268,13 @@ service cloud.firestore {
       match /messages/{msgId} {
         allow get, list: if isSignedIn() &&
                           isValidId(convId) &&
+                          exists(/databases/$(database)/documents/conversations/$(convId)) &&
                           request.auth.uid in get(/databases/$(database)/documents/conversations/$(convId)).data.participants;
 
         allow create: if isSignedIn() &&
                          isValidId(convId) &&
                          isValidId(msgId) &&
+                         exists(/databases/$(database)/documents/conversations/$(convId)) &&
                          request.auth.uid in get(/databases/$(database)/documents/conversations/$(convId)).data.participants &&
                          incoming().senderUid == request.auth.uid &&
                          incoming().text is string &&

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -61,6 +62,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -78,6 +80,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.arqoven.data.ArqFeedSort
+import com.example.arqoven.data.ArqMediaItem
 import com.example.arqoven.data.ArqPost
 import com.example.arqoven.data.ArqSearchField
 import com.example.arqoven.data.ArqSearchFilters
@@ -118,6 +121,7 @@ fun ArqFeedScreen(
   searchResults: List<ArqPost>,
   currentUserId: String,
   isSubmittingPost: Boolean,
+  listState: LazyListState = rememberLazyListState(),
   barsVisible: Boolean = true,
   onBarsVisibilityChange: (Boolean) -> Unit = {},
   onRefreshFeed: () -> Unit = {},
@@ -126,7 +130,7 @@ fun ArqFeedScreen(
   onLoadMore: () -> Unit,
   onUpdateSearchFilters: ((ArqSearchFilters) -> ArqSearchFilters) -> Unit,
   onOpenNewPost: () -> Unit,
-  onQuickInlineReply: (parentPost: ArqPost, replyTo: ArqPost?, text: String) -> Unit,
+  onQuickInlineReply: (parentPost: ArqPost, replyTo: ArqPost?, text: String, media: List<ArqMediaItem>) -> Unit,
   onOpenThread: (postId: String) -> Unit,
   onToggleReaction: (ArqPost) -> Unit,
   onToggleBookmark: (ArqPost) -> Unit,
@@ -146,11 +150,15 @@ fun ArqFeedScreen(
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
-  val listState = rememberLazyListState()
 
   var showSearchPanel by remember { mutableStateOf(false) }
   var searchActive by remember { mutableStateOf(false) }
+  var searchVisibleLimit by remember { mutableIntStateOf(30) }
   var notifGranted by remember { mutableStateOf(BeryNotificationHelper.canPostNotifications(context)) }
+
+  LaunchedEffect(searchFilters.query, searchFilters.type, searchFilters.field, searchFilters.order, searchFilters.hasMediaOnly, searchActive) {
+    searchVisibleLimit = 30
+  }
 
   val notifPermissionLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -181,7 +189,10 @@ fun ArqFeedScreen(
     }
   }
 
-  val activePosts = if (searchActive) searchResults else state.feedPosts
+  val pagedSearchResults = remember(searchResults, searchVisibleLimit) {
+    searchResults.take(searchVisibleLimit)
+  }
+  val activePosts = if (searchActive) pagedSearchResults else state.feedPosts
 
   Box(modifier = modifier.fillMaxSize().background(VoidBlack).nestedScroll(nestedScrollConnection)) {
     Column(modifier = Modifier.fillMaxSize().widthIn(max = 760.dp).align(Alignment.TopCenter)) {
@@ -351,14 +362,14 @@ fun ArqFeedScreen(
             }
           }
 
-          // 3. Algorithm Selector Chips (Instagram + المؤيدون والدائرة + Random + Saved)
+          // 3. Algorithm Selector Chips (Country + 10% neighbors blended automatically)
           item(key = "algorithm_bar") {
             Row(
               modifier =
                 Modifier
                   .fillMaxWidth()
                   .horizontalScroll(rememberScrollState())
-                  .padding(horizontal = 12.dp, vertical = 6.dp),
+                  .padding(horizontal = 12.dp, vertical = 4.dp),
               horizontalArrangement = Arrangement.spacedBy(8.dp),
               verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -512,6 +523,25 @@ fun ArqFeedScreen(
                       }
                       Text(
                         text = "تحميل المزيد (${state.visibleCount} من ${state.totalFeedCount})",
+                        fontWeight = FontWeight.SemiBold,
+                      )
+                    }
+                  }
+                }
+              } else if (searchActive && searchResults.size > activePosts.size) {
+                item(key = "load_more_search_footer") {
+                  Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                    contentAlignment = Alignment.Center,
+                  ) {
+                    OutlinedButton(
+                      onClick = { searchVisibleLimit += 30 },
+                      shape = RoundedCornerShape(14.dp),
+                      colors = ButtonDefaults.outlinedButtonColors(contentColor = ArqAzureLight),
+                      modifier = Modifier.testTag("load_more_search_button"),
+                    ) {
+                      Text(
+                        text = "عرض المزيد (${activePosts.size} من ${searchResults.size})",
                         fontWeight = FontWeight.SemiBold,
                       )
                     }

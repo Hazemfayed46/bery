@@ -228,7 +228,7 @@ fun BeryOriginalLotusLogo(size: Dp = 48.dp) {
     modifier = Modifier.size(size),
   ) {
     Image(
-      painter = painterResource(id = R.drawable.bery_icon_v3_1797622378785),
+      painter = painterResource(id = R.drawable.bery_three_feathers_logo_1797627476454),
       contentDescription = "شعار bery",
       contentScale = ContentScale.Crop,
       modifier = Modifier.fillMaxSize().clip(CircleShape),
@@ -317,7 +317,7 @@ fun ArqRichText(
       overflow = TextOverflow.Ellipsis,
       onTextLayout = { result ->
         layoutResult = result
-        if (!expanded) isOverflowing = result.hasVisualOverflow
+        if (!expanded) isOverflowing = result.hasVisualOverflow || result.lineCount > collapsedMaxLines
       },
       modifier =
         Modifier.pointerInput(annotated) {
@@ -349,6 +349,43 @@ fun ArqRichText(
             .clickable { expanded = !expanded }
             .padding(vertical = 2.dp)
             .testTag("toggle_show_more_button"),
+      )
+    }
+  }
+}
+
+@Composable
+fun BeryExpandableText(
+  text: String,
+  style: TextStyle,
+  collapsedMaxLines: Int = 3,
+  fontWeight: FontWeight? = null,
+  modifier: Modifier = Modifier,
+) {
+  var expanded by remember(text) { mutableStateOf(false) }
+  var isOverflowing by remember(text) { mutableStateOf(false) }
+  Column(modifier = modifier.animateContentSize()) {
+    Text(
+      text = text,
+      style = style,
+      fontWeight = fontWeight,
+      maxLines = if (expanded) Int.MAX_VALUE else collapsedMaxLines,
+      overflow = TextOverflow.Ellipsis,
+      onTextLayout = { res ->
+        if (!expanded) isOverflowing = res.hasVisualOverflow || res.lineCount > collapsedMaxLines
+      },
+    )
+    if (isOverflowing || expanded) {
+      Text(
+        text = if (expanded) "عرض أقل" else "عرض المزيد",
+        color = ArqAzureLight,
+        fontSize = 11.5.sp,
+        fontWeight = FontWeight.Medium,
+        modifier =
+          Modifier
+            .minimumInteractiveComponentSize()
+            .clickable { expanded = !expanded }
+            .padding(vertical = 2.dp),
       )
     }
   }

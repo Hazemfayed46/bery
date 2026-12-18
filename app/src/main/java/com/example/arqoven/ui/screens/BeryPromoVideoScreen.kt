@@ -113,8 +113,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.delay
 
-private const val TOTAL_PROMO_MS = 20_000L
-private const val SCENE_DURATION_MS = 4_000L
+private const val TOTAL_PROMO_MS = 10_000L
+private const val SCENE_DURATION_MS = 2_000L
 private const val BERY_INVITE_URL =
   "https://ais-pre-flqiqivizd4ppros7estwg-1048168244493.europe-west2.run.app"
 
@@ -176,7 +176,7 @@ fun BeryPromoVideoScreen(
 
   val sharePromo: () -> Unit = {
     val text =
-      "جرّب تطبيق bery الآن — منصة حوار عربية سريعة بخوارزميات ذكية، إشعارات المؤيدين، الدائرة العائمة، ومكالمات الفيديو!\n$BERY_INVITE_URL"
+      "جرّب تطبيق bery الآن — منصة حوار عالمية سريعة بخوارزميات ذكية لكل دولة، إشعارات المؤيَّدين، الدائرة العائمة، ومكالمات الفيديو!\n$BERY_INVITE_URL"
     val send =
       Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
@@ -442,7 +442,7 @@ private fun PromoSceneOneIntro(
         modifier = Modifier.size(144.dp).scale(pulse),
       ) {}
       Image(
-        painter = painterResource(id = R.drawable.bery_icon_v3_1797622378785),
+        painter = painterResource(id = R.drawable.bery_three_feathers_logo_1797627476454),
         contentDescription = "شعار bery",
         contentScale = ContentScale.Crop,
         modifier = Modifier.size(120.dp).clip(CircleShape),
@@ -468,7 +468,7 @@ private fun PromoSceneOneIntro(
     )
 
     Text(
-      text = "المنتدى العربي الأسرع للنقاش الحر والاكتشاف العشوائي",
+      text = "منصة الحوار العالمية الأسرع للنقاش الحر والاكتشاف العشوائي",
       color = TextPrimary,
       fontWeight = FontWeight.Bold,
       fontSize = 20.sp,
@@ -476,7 +476,7 @@ private fun PromoSceneOneIntro(
       textAlign = TextAlign.Center,
     )
     Text(
-      text = "حيث يلتقي أسلوب المنتديات الكلاسيكية مع ذكاء الخوارزميات الحديثة",
+      text = "لكل دولة خلاصتها وخوارزمياتها — حيث يلتقي أسلوب المنتديات الكلاسيكية مع ذكاء الخوارزميات الحديثة",
       color = TextSecondary,
       fontSize = 14.sp,
       lineHeight = 22.sp,
@@ -686,7 +686,7 @@ private fun PromoSceneFourBubbleAndVideoCall(
       ) {
         Surface(color = Color.Black, shape = CircleShape, border = BorderStroke(1.5.dp, ArqAmber), modifier = Modifier.size(48.dp)) {
           Image(
-            painter = painterResource(id = R.drawable.bery_icon_v3_1797622378785),
+            painter = painterResource(id = R.drawable.bery_three_feathers_logo_1797627476454),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().clip(CircleShape),
@@ -758,7 +758,7 @@ private fun PromoSceneFiveCta(
     verticalArrangement = Arrangement.spacedBy(16.dp),
   ) {
     Image(
-      painter = painterResource(id = R.drawable.bery_icon_v3_1797622378785),
+      painter = painterResource(id = R.drawable.bery_three_feathers_logo_1797627476454),
       contentDescription = "شعار bery",
       contentScale = ContentScale.Crop,
       modifier = Modifier.size(96.dp).scale(pulse).clip(CircleShape),
@@ -776,7 +776,7 @@ private fun PromoSceneFiveCta(
     )
 
     Text(
-      text = "حرية النقاش، سرعة التصفح، حماية بـ 10 بلاغات، وتجربة عربية متكاملة على أندرويد.",
+      text = "حرية النقاش العالمي، خلاصات وخوارزميات مخصصة لكل دولة، حماية بـ 10 بلاغات، ودائرة عائمة ذكية.",
       color = TextSecondary,
       fontSize = 14.5.sp,
       lineHeight = 23.sp,

@@ -1,12 +1,16 @@
 package com.example.arqoven.ui.components
 
+import android.Manifest
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +30,10 @@ import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -38,6 +45,8 @@ import androidx.compose.material.icons.outlined.PersonOff
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -49,10 +58,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,13 +72,18 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.arqoven.data.ArqMediaItem
 import com.example.arqoven.data.ArqPost
+import com.example.arqoven.util.ArqMediaHelper
 import com.example.arqoven.util.ArqTextUtils
+import com.example.arqoven.util.ArqVoiceRecorder
 import com.example.ui.theme.ArqAmber
+import com.example.ui.theme.ArqAmberContainer
 import com.example.ui.theme.ArqAzureContainer
 import com.example.ui.theme.ArqAzureLight
 import com.example.ui.theme.CharcoalElevated
@@ -82,6 +99,7 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.VoidBlack
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Native bery post card with ZERO dividers between posts, cobalt-blue accent palette,
@@ -108,18 +126,79 @@ fun ArqPostCard(
   onAuthorClick: (authorUid: String) -> Unit,
   onImageClick: (post: ArqPost, imageIndex: Int) -> Unit,
   onOpenQuotedPost: (postId: String) -> Unit = onOpenThread,
-  onQuickInlineReply: ((parentPost: ArqPost, replyTo: ArqPost?, text: String) -> Unit)? = null,
+  onQuickInlineReply: ((parentPost: ArqPost, replyTo: ArqPost?, text: String, media: List<ArqMediaItem>) -> Unit)? = null,
   showReplyPreviews: Boolean = true,
   isHighlighted: Boolean = false,
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
+  val scope = rememberCoroutineScope()
   val isOwner = post.authorUid == currentUserId
   var menuExpanded by remember { mutableStateOf(false) }
   var showInlineReplyForm by remember { mutableStateOf(false) }
   var inlineReplyText by remember { mutableStateOf("") }
   var inlineReplyTo by remember { mutableStateOf<ArqPost?>(null) }
   var flashedReplyId by remember { mutableStateOf<String?>(null) }
+  val voiceRecorder = remember(post.id) { ArqVoiceRecorder(context) }
+  var isRecordingInlineVoice by remember { mutableStateOf(false) }
+  var inlineRecordingSec by remember { mutableIntStateOf(0) }
+  var inlineVoiceItem by remember { mutableStateOf<ArqMediaItem?>(null) }
+  var inlineVoiceError by remember { mutableStateOf<String?>(null) }
+
+  DisposableEffect(post.id) {
+    onDispose { voiceRecorder.cancel() }
+  }
+
+  val finishInlineVoice: (Boolean) -> Unit = { sendNow ->
+    isRecordingInlineVoice = false
+    val file = voiceRecorder.stop()
+    val dur = inlineRecordingSec.coerceAtLeast(1)
+    if (file != null) {
+      scope.launch {
+        val dataUrl = ArqMediaHelper.encodeVoiceDataUrl(file)
+        file.delete()
+        if (dataUrl != null) {
+          val item = ArqMediaItem(type = "audio", url = dataUrl, name = "تعليق صوتي", durationSec = dur)
+          if (sendNow) {
+            onQuickInlineReply?.invoke(post, inlineReplyTo, inlineReplyText.trim(), listOf(item))
+            inlineReplyText = ""
+            inlineReplyTo = null
+            inlineVoiceItem = null
+            showInlineReplyForm = false
+          } else {
+            inlineVoiceItem = item
+          }
+        } else {
+          inlineVoiceError = "المقطع طويل جداً"
+        }
+      }
+    }
+  }
+
+  LaunchedEffect(isRecordingInlineVoice) {
+    if (isRecordingInlineVoice) {
+      inlineRecordingSec = 0
+      while (isRecordingInlineVoice && inlineRecordingSec < 45) {
+        delay(1_000L)
+        if (isRecordingInlineVoice) inlineRecordingSec++
+      }
+      if (isRecordingInlineVoice) {
+        finishInlineVoice(false)
+      }
+    }
+  }
+
+  val inlineMicLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+      if (granted) {
+        inlineVoiceError = null
+        val started = voiceRecorder.start() != null
+        isRecordingInlineVoice = started
+        if (!started) inlineVoiceError = "تعذر تشغيل الميكروفون"
+      } else {
+        inlineVoiceError = "يرجى منح إذن الميكروفون"
+      }
+    }
 
   val urls = remember(post.content) { ArqTextUtils.extractUrls(post.content) }
   val dateFormatted = remember(post.createdAtMillis) {
@@ -168,7 +247,7 @@ fun ArqPostCard(
         modifier = Modifier.clickable { onAuthorClick(post.authorUid) },
       )
 
-      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -180,32 +259,71 @@ fun ArqPostCard(
             fontSize = 14.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.clickable { onAuthorClick(post.authorUid) },
+            modifier = Modifier.weight(1f, fill = false).clickable { onAuthorClick(post.authorUid) },
           )
           if (!post.renamedFrom.isNullOrBlank()) {
             Text(
-              text = "(سابقاً: ${post.renamedFrom})",
+              text = "(${post.renamedFrom})",
               color = TextMuted,
-              fontSize = 10.5.sp,
+              fontSize = 10.sp,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
           }
-          if (!isOwner && !post.isSeedPost) {
-            Text(
-              text = if (post.isSubscribed) "مؤيِّد" else "تأييد",
-              color = if (post.isSubscribed) TextMuted else ArqAzureLight,
-              fontSize = 11.5.sp,
-              fontWeight = FontWeight.SemiBold,
+          if (!isOwner) {
+            Surface(
+              color = if (post.isSubscribed) ArqAmberContainer else CharcoalElevated,
+              shape = RoundedCornerShape(10.dp),
+              border = BorderStroke(1.dp, if (post.isSubscribed) ArqAmber else ArqAzureLight.copy(alpha = 0.45f)),
               modifier =
                 Modifier
                   .minimumInteractiveComponentSize()
                   .clickable {
                     onToggleSubscribe(post.authorUid, post.authorName, post.isSubscribed)
                   }
-                  .padding(horizontal = 4.dp, vertical = 2.dp)
                   .testTag("subscribe_chip_${post.id}"),
-            )
+            ) {
+              Text(
+                text = if (post.isSubscribed) "مؤيَّد ✓" else "تأييد",
+                color = if (post.isSubscribed) ArqAzureLight else TextPrimary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+              )
+            }
+            if (onMessageAuthor != null) {
+              Surface(
+                color = CharcoalElevated,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, HairlineBorder),
+                modifier =
+                  Modifier
+                    .minimumInteractiveComponentSize()
+                    .clickable {
+                      onMessageAuthor(post.authorUid, post.authorName)
+                    }
+                    .testTag("message_author_chip_${post.id}"),
+              ) {
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(3.dp),
+                  modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                ) {
+                  Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.Chat,
+                    contentDescription = "مراسلة ${post.authorName}",
+                    tint = ArqAzureLight,
+                    modifier = Modifier.size(12.dp),
+                  )
+                  Text(
+                    text = "مراسلة",
+                    color = ArqAzureLight,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                  )
+                }
+              }
+            }
           }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -216,11 +334,23 @@ fun ArqPostCard(
             fontFamily = JetBrainsMonoFamily,
           )
           Text(
-            text = "رقم ${post.shortId}",
+            text = "#${post.shortId}",
             color = TextMuted.copy(alpha = 0.7f),
             fontSize = 10.sp,
             fontFamily = JetBrainsMonoFamily,
           )
+          if (!post.country.isNullOrBlank()) {
+            Surface(color = ObsidianSurface, shape = RoundedCornerShape(4.dp)) {
+              Text(
+                text = post.country.uppercase(),
+                color = ArqAzureLight,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = JetBrainsMonoFamily,
+                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+              )
+            }
+          }
         }
       }
 
@@ -257,7 +387,7 @@ fun ArqPostCard(
               onQuotePost(post)
             },
           )
-          if (!isOwner && onMessageAuthor != null && !post.isSeedPost) {
+          if (!isOwner && onMessageAuthor != null) {
             DropdownMenuItem(
               text = { Text("مراسلة الكاتب", color = TextPrimary) },
               leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Chat, null, tint = ArqAzureLight, modifier = Modifier.size(18.dp)) },
@@ -294,7 +424,7 @@ fun ArqPostCard(
               },
               modifier = Modifier.testTag("report_post_${post.id}"),
             )
-            if (onReportUser != null && !post.isSeedPost) {
+            if (onReportUser != null) {
               DropdownMenuItem(
                 text = { Text("إبلاغ عن الكاتب", color = FireCoral) },
                 leadingIcon = { Icon(Icons.Outlined.PersonOff, null, tint = FireCoral, modifier = Modifier.size(18.dp)) },
@@ -339,19 +469,23 @@ fun ArqPostCard(
       ) {
         Column(modifier = Modifier.weight(1.35f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
           if (post.subject.isNotBlank()) {
-            Text(
+            BeryExpandableText(
               text = post.subject,
-              color = ArqAmber,
-              fontWeight = FontWeight.Bold,
-              fontSize = (15.5f * readingScale).sp,
-              lineHeight = (22f * readingScale).sp,
+              style =
+                TextStyle(
+                  color = ArqAmber,
+                  fontWeight = FontWeight.Bold,
+                  fontSize = (15.5f * readingScale).sp,
+                  lineHeight = (22f * readingScale).sp,
+                ),
+              collapsedMaxLines = 2,
             )
           }
           if (post.content.isNotBlank()) {
             ArqRichText(
               text = post.content,
               readingScale = readingScale,
-              collapsedMaxLines = 5,
+              collapsedMaxLines = 4,
             )
           }
           if (urls.isNotEmpty()) {
@@ -369,12 +503,16 @@ fun ArqPostCard(
     } else {
       // 2. Subject
       if (post.subject.isNotBlank()) {
-        Text(
+        BeryExpandableText(
           text = post.subject,
-          color = ArqAmber,
-          fontWeight = FontWeight.Bold,
-          fontSize = (15.5f * readingScale).sp,
-          lineHeight = (22f * readingScale).sp,
+          style =
+            TextStyle(
+              color = ArqAmber,
+              fontWeight = FontWeight.Bold,
+              fontSize = (15.5f * readingScale).sp,
+              lineHeight = (22f * readingScale).sp,
+            ),
+          collapsedMaxLines = 2,
         )
       }
 
@@ -383,7 +521,7 @@ fun ArqPostCard(
         ArqRichText(
           text = post.content,
           readingScale = readingScale,
-          collapsedMaxLines = 6,
+          collapsedMaxLines = 4,
         )
       }
 
@@ -527,10 +665,12 @@ fun ArqPostCard(
         // Share button
         IconButton(
           onClick = {
+            val targetId = post.parentId ?: post.id
             val shareText = buildString {
               if (post.subject.isNotBlank()) appendLine(post.subject)
               appendLine(post.content)
-              append("- ${post.authorName} عبر bery")
+              appendLine("- ${post.authorName} on bery")
+              append("https://ais-pre-flqiqivizd4ppros7estwg-1048168244493.europe-west2.run.app/?post=$targetId")
             }
             val send =
               Intent(Intent.ACTION_SEND).apply {
@@ -565,7 +705,7 @@ fun ArqPostCard(
       }
     }
 
-    // 8. Inline Quick Reply Form
+    // 8. Inline Quick Reply Form (text + direct voice comments)
     AnimatedVisibility(visible = showInlineReplyForm && onQuickInlineReply != null) {
       Column(
         modifier =
@@ -588,15 +728,85 @@ fun ArqPostCard(
             }
           }
         }
+        if (isRecordingInlineVoice) {
+          Row(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .background(FireCoral.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = FireCoral, modifier = Modifier.size(16.dp))
+              Text(
+                text = "تسجيل صوتي ${ArqTextUtils.formatDuration(inlineRecordingSec)}",
+                color = FireCoral,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+              )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              Button(
+                onClick = { finishInlineVoice(true) },
+                colors = ButtonDefaults.buttonColors(containerColor = ArqAmber, contentColor = Color.White),
+                shape = RoundedCornerShape(8.dp),
+              ) {
+                Text("إيقاف وإرسال", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+              }
+            }
+          }
+        } else if (inlineVoiceItem != null) {
+          Row(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .background(ObsidianSurface, RoundedCornerShape(10.dp))
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Text(
+              text = "تعليق صوتي جاهز (${ArqTextUtils.formatDuration(inlineVoiceItem!!.durationSec)})",
+              color = ArqAzureLight,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.SemiBold,
+            )
+            IconButton(onClick = { inlineVoiceItem = null }) {
+              Icon(Icons.Filled.Close, contentDescription = "حذف الصوت", tint = FireCoral, modifier = Modifier.size(16.dp))
+            }
+          }
+        }
+        if (!inlineVoiceError.isNullOrBlank()) {
+          Text(inlineVoiceError.orEmpty(), color = FireCoral, fontSize = 11.sp)
+        }
         Row(
           modifier = Modifier.fillMaxWidth(),
           verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+          IconButton(
+            onClick = {
+              if (isRecordingInlineVoice) {
+                finishInlineVoice(false)
+              } else {
+                inlineMicLauncher.launch(Manifest.permission.RECORD_AUDIO)
+              }
+            },
+            modifier = Modifier.testTag("inline_reply_mic_${post.id}"),
+          ) {
+            Icon(
+              imageVector = if (isRecordingInlineVoice) Icons.Filled.Stop else Icons.Filled.Mic,
+              contentDescription = if (isRecordingInlineVoice) "إيقاف التسجيل" else "تعليق صوتي",
+              tint = if (isRecordingInlineVoice) FireCoral else ArqAzureLight,
+              modifier = Modifier.size(21.dp),
+            )
+          }
           OutlinedTextField(
             value = inlineReplyText,
             onValueChange = { if (it.length <= 2000) inlineReplyText = it },
-            placeholder = { Text("اكتب ردك هنا...", color = TextMuted, fontSize = 12.5.sp) },
+            placeholder = { Text("اكتب رداً أو سجّل صوتاً...", color = TextMuted, fontSize = 12.5.sp) },
             colors =
               OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = ArqAmber,
@@ -611,13 +821,17 @@ fun ArqPostCard(
             maxLines = 3,
             modifier = Modifier.weight(1f).testTag("inline_reply_input_${post.id}"),
           )
+          val canSendInline = inlineReplyText.isNotBlank() || inlineVoiceItem != null
           IconButton(
+            enabled = canSendInline,
             onClick = {
               val trimmed = inlineReplyText.trim()
-              if (trimmed.isNotEmpty()) {
-                onQuickInlineReply?.invoke(post, inlineReplyTo, trimmed)
+              val voiceList = listOfNotNull(inlineVoiceItem)
+              if (trimmed.isNotEmpty() || voiceList.isNotEmpty()) {
+                onQuickInlineReply?.invoke(post, inlineReplyTo, trimmed, voiceList)
                 inlineReplyText = ""
                 inlineReplyTo = null
+                inlineVoiceItem = null
                 showInlineReplyForm = false
               }
             },
@@ -626,7 +840,7 @@ fun ArqPostCard(
             Icon(
               imageVector = Icons.AutoMirrored.Outlined.Send,
               contentDescription = "إرسال الرد",
-              tint = ArqAmber,
+              tint = if (canSendInline) ArqAmber else TextMuted,
               modifier = Modifier.size(22.dp),
             )
           }

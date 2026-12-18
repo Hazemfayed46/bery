@@ -27,18 +27,24 @@ import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import com.example.arqoven.data.ArqNotificationDoc
 import com.example.arqoven.data.ArqPost
 import com.example.arqoven.ui.components.ArqMediaGrid
+import com.example.arqoven.ui.components.BeryExpandableText
 import com.example.arqoven.util.ArqTextUtils
 import com.example.ui.theme.ArqAmber
 import com.example.ui.theme.ArqAmberContainer
@@ -74,6 +81,8 @@ fun ArqNotificationsScreen(
   modifier: Modifier = Modifier,
 ) {
   val hasUnread = notifications.any { !it.isReadFlag }
+  var visibleLimit by remember { mutableIntStateOf(30) }
+  val visibleNotifications = remember(notifications, visibleLimit) { notifications.take(visibleLimit) }
 
   Box(modifier = modifier.fillMaxSize().background(VoidBlack)) {
     Column(modifier = Modifier.fillMaxSize().widthIn(max = 760.dp).align(Alignment.TopCenter)) {
@@ -160,7 +169,7 @@ fun ArqNotificationsScreen(
           verticalArrangement = Arrangement.spacedBy(8.dp),
           modifier = Modifier.fillMaxSize().testTag("notifications_list"),
         ) {
-          items(notifications, key = { it.id }) { notif ->
+          items(visibleNotifications, key = { it.id }) { notif ->
             val linkedPost = remember(notif.postId, notif.replyId, allPostsRaw) {
               allPostsRaw.firstOrNull { it.id == (notif.replyId ?: notif.postId) }
                 ?: allPostsRaw.firstOrNull { it.id == notif.postId }
@@ -192,7 +201,11 @@ fun ArqNotificationsScreen(
                       Text(verb, color = TextSecondary, fontSize = 11.sp)
                     }
                     if (notif.content.isNotBlank()) {
-                      Text(notif.content, color = TextPrimary, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                      BeryExpandableText(
+                        text = notif.content,
+                        style = TextStyle(color = TextPrimary, fontSize = 12.sp, lineHeight = 18.sp),
+                        collapsedMaxLines = 2,
+                      )
                     }
                     Text(ArqTextUtils.formatRelativeTimeArabic(notif.createdAt?.time ?: 0L), color = TextMuted, fontSize = 10.sp)
                   }
@@ -206,6 +219,23 @@ fun ArqNotificationsScreen(
                     compact = true,
                     onImageClick = { onOpenNotification(notif) },
                   )
+                }
+              }
+            }
+          }
+          if (notifications.size > visibleNotifications.size) {
+            item(key = "notif_load_more") {
+              Box(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+              ) {
+                OutlinedButton(
+                  onClick = { visibleLimit += 30 },
+                  shape = RoundedCornerShape(12.dp),
+                  colors = ButtonDefaults.outlinedButtonColors(contentColor = ArqAzureLight),
+                  modifier = Modifier.testTag("notif_load_more_button"),
+                ) {
+                  Text("عرض المزيد (${visibleNotifications.size} من ${notifications.size})", fontWeight = FontWeight.SemiBold)
                 }
               }
             }

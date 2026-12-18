@@ -58,6 +58,7 @@ data class ArqMediaItem(
       "url" to url,
       "name" to name.take(120),
       "durationSec" to durationSec.coerceAtLeast(0),
+      "aspectRatio" to aspectRatio,
     )
 }
 
@@ -249,7 +250,25 @@ data class ArqCountryOption(
   val nameAr: String,
 )
 
-val ARQ_COUNTRY_OPTIONS: List<ArqCountryOption> = emptyList()
+val ARQ_COUNTRY_OPTIONS: List<ArqCountryOption> =
+  listOf(
+    ArqCountryOption("ALL", "عالمي • Global"),
+    ArqCountryOption("EG", "مصر • Egypt"),
+    ArqCountryOption("SA", "السعودية • Saudi"),
+    ArqCountryOption("AE", "الإمارات • UAE"),
+    ArqCountryOption("MA", "المغرب • Morocco"),
+    ArqCountryOption("US", "أمريكا • USA"),
+    ArqCountryOption("GB", "بريطانيا • UK"),
+    ArqCountryOption("DE", "ألمانيا • Germany"),
+    ArqCountryOption("FR", "فرنسا • France"),
+    ArqCountryOption("JP", "اليابان • Japan"),
+    ArqCountryOption("KR", "كوريا • Korea"),
+    ArqCountryOption("BR", "البرازيل • Brazil"),
+    ArqCountryOption("TR", "تركيا • Turkey"),
+    ArqCountryOption("IN", "الهند • India"),
+    ArqCountryOption("CA", "كندا • Canada"),
+    ArqCountryOption("ES", "إسبانيا • Spain"),
+  )
 
 sealed interface ArqActionState {
   data object Idle : ArqActionState

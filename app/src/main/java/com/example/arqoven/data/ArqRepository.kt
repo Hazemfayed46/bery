@@ -287,7 +287,7 @@ class ArqRepository(
           }
         }.await()
 
-      if (nowReacted && post.authorUid != userId) {
+      if (nowReacted && post.authorUid != userId && !post.authorUid.startsWith("seed_")) {
         sendNotification(
           recipientUid = post.authorUid,
           fromName = myDisplayName,
@@ -319,11 +319,17 @@ class ArqRepository(
       return Result.failure(IllegalArgumentException("أدخل نصاً أو عنواناً أو أرفق وسائط"))
     }
     return try {
+      if (!myProfileRef.get().await().exists()) {
+        ensureAccountInitialized(myProfile.country).getOrThrow()
+      }
+      val resolvedName =
+        myProfile.displayName.takeIf { it.trim().length >= MIN_DISPLAY_NAME }
+          ?: buildInitialDisplayName(googleDisplayName, userId)
       val docRef = postsCol.document()
       val postMap =
         buildMap<String, Any> {
           put("authorUid", userId)
-          put("authorName", myProfile.displayName.ifBlank { "عضو" }.take(MAX_DISPLAY_NAME))
+          put("authorName", resolvedName.take(MAX_DISPLAY_NAME))
           myProfile.avatarData?.takeIf { it.isNotBlank() && it.length <= 140_000 }?.let {
             put("authorAvatar", it)
           }
@@ -355,10 +361,10 @@ class ArqRepository(
       )
       batch.commit().await()
 
-      if (quoted != null && !quotedAuthorUid.isNullOrBlank() && quotedAuthorUid != userId) {
+      if (quoted != null && !quotedAuthorUid.isNullOrBlank() && quotedAuthorUid != userId && !quotedAuthorUid.startsWith("seed_")) {
         sendNotification(
           recipientUid = quotedAuthorUid,
-          fromName = myProfile.displayName,
+          fromName = resolvedName,
           type = "quote",
           postId = docRef.id,
           replyId = null,
@@ -386,6 +392,12 @@ class ArqRepository(
       return Result.failure(IllegalArgumentException("أدخل نص الرد أو أرفق وسائط"))
     }
     return try {
+      if (!myProfileRef.get().await().exists()) {
+        ensureAccountInitialized(myProfile.country).getOrThrow()
+      }
+      val resolvedName =
+        myProfile.displayName.takeIf { it.trim().length >= MIN_DISPLAY_NAME }
+          ?: buildInitialDisplayName(googleDisplayName, userId)
       val docRef = postsCol.document()
       val rootId = parentPost.parentId ?: parentPost.id
       val targetReplyId = replyToPost?.id?.takeIf { it != rootId }
@@ -394,7 +406,7 @@ class ArqRepository(
           put("authorUid", userId)
           put("parentId", rootId)
           targetReplyId?.let { put("replyToId", it) }
-          put("authorName", myProfile.displayName.ifBlank { "عضو" }.take(MAX_DISPLAY_NAME))
+          put("authorName", resolvedName.take(MAX_DISPLAY_NAME))
           myProfile.avatarData?.takeIf { it.isNotBlank() && it.length <= 140_000 }?.let {
             put("authorAvatar", it)
           }
@@ -417,15 +429,8 @@ class ArqRepository(
       val batch = db.batch()
       batch.set(docRef, postMap)
 
+      // Only increment repliesCount on live Firestore root posts (seed_* threads aggregate live replies in ViewModel)
       if (!rootId.startsWith("seed_")) {
-        batch.update(
-          postsCol.document(rootId),
-          mapOf(
-            "repliesCount" to FieldValue.increment(1),
-            "updatedAt" to FieldValue.serverTimestamp(),
-          ),
-        )
-      } else {
         val rootDoc = postsCol.document(rootId).get().await()
         if (rootDoc.exists()) {
           batch.update(
@@ -435,25 +440,9 @@ class ArqRepository(
               "updatedAt" to FieldValue.serverTimestamp(),
             ),
           )
-        } else {
-          val seedRootMap =
-            buildMap<String, Any> {
-              put("authorUid", parentPost.authorUid)
-              put("authorName", parentPost.authorName)
-              parentPost.authorAvatar?.let { put("authorAvatar", it) }
-              put("subject", parentPost.subject)
-              put("content", parentPost.content)
-              if (parentPost.media.isNotEmpty()) {
-                put("media", parentPost.media.map { it.toFirestoreMap() })
-              }
-              put("reactionsCount", parentPost.reactionsCount)
-              put("repliesCount", parentPost.repliesCount + 1)
-              put("createdAt", com.google.firebase.Timestamp(java.util.Date(parentPost.createdAtMillis)))
-              put("updatedAt", FieldValue.serverTimestamp())
-            }
-          batch.set(postsCol.document(rootId), seedRootMap)
         }
       }
+
       batch.update(
         myProfileRef,
         mapOf(
@@ -464,11 +453,11 @@ class ArqRepository(
       batch.commit().await()
 
       val notifyTargetUid = replyToPost?.authorUid ?: parentPost.authorUid
-      if (notifyTargetUid != userId) {
+      if (notifyTargetUid != userId && !notifyTargetUid.startsWith("seed_")) {
         val type = if (replyToPost != null && replyToPost.id != rootId) "reply_to_reply" else "reply_to_post"
         sendNotification(
           recipientUid = notifyTargetUid,
-          fromName = myProfile.displayName,
+          fromName = resolvedName,
           type = type,
           postId = rootId,
           replyId = docRef.id,
@@ -696,14 +685,18 @@ class ArqRepository(
   suspend fun updateCountry(countryCode: String): Result<Unit> =
     try {
       val clean = countryCode.trim().uppercase(Locale.ROOT).take(6)
-      myProfileRef
-        .update(
-          mapOf(
-            "country" to clean,
-            "updatedAt" to FieldValue.serverTimestamp(),
+      if (!myProfileRef.get().await().exists()) {
+        ensureAccountInitialized(clean).getOrThrow()
+      } else {
+        myProfileRef
+          .update(
+            mapOf(
+              "country" to clean,
+              "updatedAt" to FieldValue.serverTimestamp(),
+            )
           )
-        )
-        .await()
+          .await()
+      }
       Result.success(Unit)
     } catch (e: CancellationException) {
       throw e
@@ -795,7 +788,7 @@ class ArqRepository(
     replyId: String?,
     content: String,
   ) {
-    if (recipientUid.isBlank() || recipientUid == userId) return
+    if (recipientUid.isBlank() || recipientUid == userId || recipientUid.startsWith("seed_")) return
     runCatching {
       val notifRef = db.collection("users").document(recipientUid).collection("notifications").document()
       val map =
@@ -842,14 +835,12 @@ class ArqRepository(
         if (snap.exists()) {
           val current = snap.getLong("reportsCount")?.toInt() ?: 0
           val updatedCount = current + 1
+          postRef.update(
+            "reportsCount", FieldValue.increment(1),
+            "updatedAt", FieldValue.serverTimestamp(),
+          ).await()
           if (updatedCount >= 10) {
-            postRef.delete().await()
-            autoDeleted = true
-          } else {
-            postRef.update(
-              "reportsCount", FieldValue.increment(1),
-              "updatedAt", FieldValue.serverTimestamp(),
-            ).await()
+            runCatching { postRef.delete().await() }.onSuccess { autoDeleted = true }
           }
         }
       }
@@ -888,7 +879,9 @@ class ArqRepository(
     }
 
   fun conversationIdFor(otherUid: String): String {
-    val pair = listOf(userId, otherUid).sorted()
+    val cleanSelf = userId.trim().replace(Regex("[^a-zA-Z0-9_\\-]"), "_")
+    val cleanOther = otherUid.trim().replace(Regex("[^a-zA-Z0-9_\\-]"), "_")
+    val pair = listOf(cleanSelf, cleanOther).sorted()
     return "${pair[0]}_${pair[1]}".take(120)
   }
 
@@ -952,41 +945,43 @@ class ArqRepository(
           userId to myName.ifBlank { "عضو" }.take(MAX_DISPLAY_NAME),
           targetUid to targetName.ifBlank { "عضو" }.take(MAX_DISPLAY_NAME),
         )
-      val snap = convRef.get().await()
-      val batch = db.batch()
-      if (!snap.exists()) {
-        batch.set(
-          convRef,
-          mapOf(
-            "participants" to participants,
-            "participantNames" to names,
-            "lastMessage" to text.take(300),
-            "lastSenderUid" to userId,
-            "createdAt" to FieldValue.serverTimestamp(),
-            "updatedAt" to FieldValue.serverTimestamp(),
-          ),
-        )
+      // Create or update conversation doc first so messages rule exists(conversations/convId) evaluates true
+      val snap = runCatching { convRef.get().await() }.getOrNull()
+      if (snap == null || !snap.exists()) {
+        convRef
+          .set(
+            mapOf(
+              "participants" to participants,
+              "participantNames" to names,
+              "lastMessage" to text.take(300),
+              "lastSenderUid" to userId,
+              "createdAt" to FieldValue.serverTimestamp(),
+              "updatedAt" to FieldValue.serverTimestamp(),
+            ),
+          )
+          .await()
       } else {
-        batch.update(
-          convRef,
+        convRef
+          .update(
+            mapOf(
+              "participantNames" to names,
+              "lastMessage" to text.take(300),
+              "lastSenderUid" to userId,
+              "updatedAt" to FieldValue.serverTimestamp(),
+            ),
+          )
+          .await()
+      }
+      msgRef
+        .set(
           mapOf(
-            "participantNames" to names,
-            "lastMessage" to text.take(300),
-            "lastSenderUid" to userId,
-            "updatedAt" to FieldValue.serverTimestamp(),
+            "senderUid" to userId,
+            "senderName" to myName.ifBlank { "عضو" }.take(MAX_DISPLAY_NAME),
+            "text" to text.take(2000),
+            "createdAt" to FieldValue.serverTimestamp(),
           ),
         )
-      }
-      batch.set(
-        msgRef,
-        mapOf(
-          "senderUid" to userId,
-          "senderName" to myName.ifBlank { "عضو" }.take(MAX_DISPLAY_NAME),
-          "text" to text.take(2000),
-          "createdAt" to FieldValue.serverTimestamp(),
-        ),
-      )
-      batch.commit().await()
+        .await()
       Result.success(convId)
     } catch (e: CancellationException) {
       throw e

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
@@ -92,8 +93,8 @@ import com.example.arqoven.ui.screens.ArqNotificationsScreen
 import com.example.arqoven.ui.screens.ArqProfileScreen
 import com.example.arqoven.ui.screens.ArqThreadScreen
 import com.example.arqoven.ui.screens.BeryMessagesScreen
-import com.example.arqoven.ui.screens.BeryOnboardingScreen
 import com.example.arqoven.ui.screens.BeryPrivacyPolicyScreen
+import com.example.arqoven.ui.screens.BeryPromoVideoScreen
 import com.example.data.firebase.authStateFlow
 import com.example.data.firebase.signOutUser
 import com.example.ui.screens.AuthScreen
@@ -237,6 +238,7 @@ private fun ArqAuthenticatedShell(
   var showPrivacyPolicy by remember { mutableStateOf(false) }
   var showPromoVideo by remember { mutableStateOf(false) }
   var barsVisible by remember { mutableStateOf(true) }
+  val feedListState = rememberLazyListState()
 
   LaunchedEffect(currentTab, openThreadId) {
     barsVisible = true
@@ -244,8 +246,14 @@ private fun ArqAuthenticatedShell(
 
   LaunchedEffect(deepLink) {
     val link = deepLink ?: return@LaunchedEffect
-    openThreadId = link.first
-    highlightReplyId = link.second
+    if (link.first.startsWith("profile:")) {
+      statsAuthorUid = link.first.removePrefix("profile:")
+      openThreadId = null
+      highlightReplyId = null
+    } else {
+      openThreadId = link.first.removePrefix("post:")
+      highlightReplyId = link.second
+    }
     showPrivacyPolicy = false
     showPromoVideo = false
     barsVisible = true
@@ -273,7 +281,10 @@ private fun ArqAuthenticatedShell(
   }
 
   if (!state.onboardingCompleted) {
-    BeryOnboardingScreen(onFinish = vm::completeOnboarding)
+    BeryPromoVideoScreen(
+      ctaLabel = "ابدأ التصفح في bery",
+      onDismiss = vm::completeOnboarding,
+    )
     return
   }
 
@@ -406,6 +417,7 @@ private fun ArqAuthenticatedShell(
               replies = threadReplies,
               highlightReplyId = highlightReplyId,
               currentUserId = user.uid,
+              subscribedIds = state.subscriptions.map { it.targetUid }.toSet(),
               readingScale = state.readingScale,
               onBack = {
                 openThreadId = null
@@ -423,9 +435,9 @@ private fun ArqAuthenticatedShell(
               onDeletePost = { pendingDeletePost = it },
               onAuthorClick = { statsAuthorUid = it },
               onImageClick = openGallery,
-              onQuickSendReply = { replyTo, text ->
+              onQuickSendReply = { replyTo, text, media ->
                 if (threadPost != null) {
-                  vm.createReply(threadPost, replyTo, text, emptyList())
+                  vm.createReply(threadPost, replyTo, text, media)
                 }
               },
               onOpenRichReplyComposer = { replyTo ->
@@ -444,6 +456,7 @@ private fun ArqAuthenticatedShell(
                   searchResults = searchResults,
                   currentUserId = user.uid,
                   isSubmittingPost = actionState is ArqActionState.Working,
+                  listState = feedListState,
                   barsVisible = barsVisible,
                   onBarsVisibilityChange = { barsVisible = it },
                   onRefreshFeed = vm::refreshFeed,
@@ -452,8 +465,8 @@ private fun ArqAuthenticatedShell(
                   onLoadMore = vm::loadMorePosts,
                   onUpdateSearchFilters = vm::updateSearchFilters,
                   onOpenNewPost = { composerMode = ComposerMode.NewPost },
-                  onQuickInlineReply = { parentPost, replyTo, text ->
-                    vm.createReply(parentPost, replyTo, text, emptyList())
+                  onQuickInlineReply = { parentPost, replyTo, text, media ->
+                    vm.createReply(parentPost, replyTo, text, media)
                   },
                   onOpenThread = { postId -> openThread(postId, null) },
                   onToggleReaction = vm::toggleReaction,
@@ -512,9 +525,11 @@ private fun ArqAuthenticatedShell(
               ArqTab.PROFILE ->
                 ArqProfileScreen(
                   state = state,
+                  currentUserId = user.uid,
                   userEmail = user.email,
                   onUpdateAvatar = vm::updateAvatar,
                   onChangeName = { name, onDone -> vm.changeDisplayName(name, onDone) },
+                  onUpdateMyCountry = vm::updateMyCountry,
                   onSelectPageSize = vm::setPageSize,
                   onOpenSavedPosts = {
                     vm.setSort(ArqFeedSort.SAVED)
@@ -523,12 +538,20 @@ private fun ArqAuthenticatedShell(
                   onToggleFollowPush = vm::setFollowPushEnabled,
                   onToggleQuickDeck = vm::setQuickDeckNotifEnabled,
                   onToggleFloatingBubble = vm::setFloatingBubbleEnabled,
-                  onReplayOnboarding = vm::replayOnboarding,
                   onWatchPromo = { showPromoVideo = true },
                   onOpenPrivacyPolicy = { showPrivacyPolicy = true },
                   onToggleSubscribe = vm::toggleSubscription,
+                  onMessageAuthor = messageAuthor,
                   onUnblockUser = vm::toggleBlockUser,
                   onAuthorClick = { statsAuthorUid = it },
+                  onOpenThread = { postId -> openThread(postId, null) },
+                  onToggleReaction = vm::toggleReaction,
+                  onToggleBookmark = vm::toggleBookmark,
+                  onQuotePost = { composerMode = ComposerMode.Quote(it) },
+                  onRepost = vm::repost,
+                  onEditPost = { composerMode = ComposerMode.Edit(it) },
+                  onDeletePost = { pendingDeletePost = it },
+                  onImageClick = openGallery,
                   onSignOut = {
                     BeryFloatingBubbleService.stop(context)
                     BeryNotificationHelper.cancelQuickDeck(context)
@@ -685,15 +708,24 @@ private fun ArqAuthenticatedShell(
     val profile = state.allProfiles.firstOrNull { it.userId == authorUid }
     if (profile != null) {
       val isSub = state.subscriptions.any { it.targetUid == authorUid }
+      val authorPosts =
+        state.allPostsRaw
+          .filter { it.authorUid == authorUid && it.parentId == null }
+          .sortedByDescending { it.createdAtMillis }
       ArqUserStatsSheet(
         profile = profile,
         isSelf = authorUid == user.uid,
         isSubscribed = isSub,
+        userPosts = authorPosts,
         onToggleSubscribe = {
           vm.toggleSubscription(profile.userId, profile.displayName, isSub)
         },
         onMessageAuthor = { messageAuthor(profile.userId, profile.displayName) },
         onBlockAuthor = { vm.toggleBlockUser(profile.userId, profile.displayName) },
+        onOpenPost = { postId ->
+          statsAuthorUid = null
+          openThread(postId, null)
+        },
         onDismiss = { statsAuthorUid = null },
       )
     } else {

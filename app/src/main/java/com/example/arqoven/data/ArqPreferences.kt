@@ -27,6 +27,7 @@ class ArqPreferences(private val context: Context) {
     val SEED_REACTION_IDS = stringSetPreferencesKey("seed_reaction_ids")
     val BLOCKED_USER_IDS = stringSetPreferencesKey("blocked_user_ids")
     val ADS_ENABLED = booleanPreferencesKey("ads_enabled")
+    val FEED_COUNTRY = stringPreferencesKey("feed_country")
   }
 
   val readingScale: Flow<Float> =
@@ -37,6 +38,11 @@ class ArqPreferences(private val context: Context) {
   val countryCode: Flow<String?> =
     context.arqDataStore.data.map { prefs ->
       prefs[Keys.COUNTRY_CODE]?.takeIf { it.isNotBlank() }
+    }
+
+  val feedCountry: Flow<String> =
+    context.arqDataStore.data.map { prefs ->
+      prefs[Keys.FEED_COUNTRY]?.takeIf { it.isNotBlank() } ?: "ALL"
     }
 
   val feedSort: Flow<ArqFeedSort> =
@@ -59,9 +65,9 @@ class ArqPreferences(private val context: Context) {
 
   val pageSize: Flow<Int> =
     context.arqDataStore.data.map { prefs ->
-      when (val raw = prefs[Keys.PAGE_SIZE] ?: 20) {
+      when (val raw = prefs[Keys.PAGE_SIZE] ?: 30) {
         20, 30, 50 -> raw
-        else -> 20
+        else -> 30
       }
     }
 
@@ -86,6 +92,11 @@ class ArqPreferences(private val context: Context) {
       if (code.isNullOrBlank()) prefs.remove(Keys.COUNTRY_CODE)
       else prefs[Keys.COUNTRY_CODE] = code.trim().uppercase().take(6)
     }
+  }
+
+  suspend fun setFeedCountry(code: String) {
+    val clean = code.trim().uppercase().ifBlank { "ALL" }.take(6)
+    context.arqDataStore.edit { it[Keys.FEED_COUNTRY] = clean }
   }
 
   suspend fun setFeedSort(sort: ArqFeedSort) {

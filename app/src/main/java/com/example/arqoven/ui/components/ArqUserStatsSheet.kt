@@ -1,22 +1,27 @@
 package com.example.arqoven.ui.components
 
+import android.content.Intent
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PersonRemove
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,15 +31,26 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.arqoven.data.ARQ_COUNTRY_OPTIONS
+import com.example.arqoven.data.ArqPost
 import com.example.arqoven.data.PublicProfileDoc
+import com.example.arqoven.util.ArqTextUtils
 import com.example.ui.theme.ArqAmber
 import com.example.ui.theme.ArqAzureLight
 import com.example.ui.theme.CharcoalElevated
@@ -47,10 +63,9 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
 /**
- * Clean native author profile sheet:
- * - No country flag or country label
- * - No fire icon next to username
- * - Follow/Unfollow + Direct Message action
+ * Author profile sheet:
+ * - Works for ALL users (including starter authors & regular members)
+ * - Endorse (مؤيد), Direct Message (مراسلة), Share Profile Link, Block, and Author Posts list
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,12 +73,18 @@ fun ArqUserStatsSheet(
   profile: PublicProfileDoc,
   isSelf: Boolean,
   isSubscribed: Boolean,
+  userPosts: List<ArqPost> = emptyList(),
   onToggleSubscribe: () -> Unit,
   onMessageAuthor: () -> Unit,
   onBlockAuthor: (() -> Unit)? = null,
+  onOpenPost: (String) -> Unit = {},
   onDismiss: () -> Unit,
 ) {
-  val isSeed = profile.userId.startsWith("seed_")
+  val context = LocalContext.current
+  val countryLabel =
+    profile.country?.let { code ->
+      ARQ_COUNTRY_OPTIONS.firstOrNull { it.code.equals(code, ignoreCase = true) }?.nameAr ?: code
+    }
 
   ModalBottomSheet(
     onDismissRequest = onDismiss,
@@ -76,12 +97,12 @@ fun ArqUserStatsSheet(
           .fillMaxWidth()
           .padding(horizontal = 20.dp, vertical = 10.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(14.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       ArqAvatarImage(
         avatarSource = profile.avatarData,
         displayName = profile.displayName,
-        size = 72.dp,
+        size = 70.dp,
       )
 
       Column(
@@ -94,11 +115,19 @@ fun ArqUserStatsSheet(
           color = TextPrimary,
           fontWeight = FontWeight.Bold,
         )
+        if (!countryLabel.isNullOrBlank()) {
+          Text(
+            text = countryLabel,
+            color = ArqAzureLight,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+          )
+        }
         if (!profile.renamedFrom.isNullOrBlank()) {
           Text(
             text = "الاسم السابق: ${profile.renamedFrom}",
             color = TextMuted,
-            fontSize = 12.sp,
+            fontSize = 11.5.sp,
           )
         }
       }
@@ -127,7 +156,7 @@ fun ArqUserStatsSheet(
         )
       }
 
-      if (!isSelf && !isSeed) {
+      if (!isSelf) {
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -150,7 +179,7 @@ fun ArqUserStatsSheet(
             )
             Spacer(Modifier.width(6.dp))
             Text(
-              text = if (isSubscribed) "إلغاء التأييد" else "تأييد (مؤيِّد)",
+              text = if (isSubscribed) "مؤيَّد ✓" else "تأييد",
               fontWeight = FontWeight.Bold,
             )
           }
@@ -171,27 +200,106 @@ fun ArqUserStatsSheet(
               modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(6.dp))
-            Text("مراسلة", color = ArqAzureLight, fontWeight = FontWeight.Bold)
-          }
-        }
-
-        if (onBlockAuthor != null) {
-          androidx.compose.material3.TextButton(
-            onClick = {
-              onDismiss()
-              onBlockAuthor()
-            },
-            colors = ButtonDefaults.textButtonColors(contentColor = FireCoral),
-            modifier = Modifier.testTag("stats_block_button"),
-          ) {
-            Icon(Icons.Outlined.Block, null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("حظر هذا المستخدم", fontSize = 12.5.sp)
+            Text("مراسلة الكاتب", color = ArqAzureLight, fontWeight = FontWeight.Bold, fontSize = 13.sp)
           }
         }
       }
 
-      Spacer(Modifier.height(14.dp))
+      // Share Profile Link Button (always available for self and others)
+      OutlinedButton(
+        onClick = {
+          val link = "https://ais-pre-flqiqivizd4ppros7estwg-1048168244493.europe-west2.run.app/?user=${profile.userId}"
+          val deep = "bery://profile/${profile.userId}"
+          val shareText = "شاهد ملف ${profile.displayName} على bery:\n$link\n($deep)"
+          val intent =
+            Intent(Intent.ACTION_SEND).apply {
+              type = "text/plain"
+              putExtra(Intent.EXTRA_TEXT, shareText)
+            }
+          runCatching { context.startActivity(Intent.createChooser(intent, "مشاركة الملف الشخصي")) }
+        },
+        border = BorderStroke(1.dp, HairlineBorder),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("stats_share_profile_button"),
+      ) {
+        Icon(Icons.Outlined.Share, contentDescription = null, tint = ArqAzureLight, modifier = Modifier.size(17.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("مشاركة رابط الملف الشخصي", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+      }
+
+      if (userPosts.isNotEmpty()) {
+        var postsLimit by remember(profile.userId) { mutableIntStateOf(30) }
+        val visibleUserPosts = remember(userPosts, postsLimit) { userPosts.take(postsLimit) }
+        Text(
+          text = "منشورات ${profile.displayName} (${userPosts.size})",
+          color = ArqAzureLight,
+          fontWeight = FontWeight.Bold,
+          fontSize = 13.sp,
+          modifier = Modifier.align(Alignment.Start),
+        )
+        LazyColumn(
+          modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          items(visibleUserPosts, key = { it.id }) { p ->
+            Surface(
+              color = CharcoalElevated,
+              shape = RoundedCornerShape(10.dp),
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .clickable {
+                    onDismiss()
+                    onOpenPost(p.parentId ?: p.id)
+                  },
+            ) {
+              Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (p.subject.isNotBlank()) {
+                  Text(p.subject, color = ArqAmber, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                BeryExpandableText(
+                  text = p.content.ifBlank { "منشور يحتوي على وسائط" },
+                  style = TextStyle(color = TextSecondary, fontSize = 12.sp, lineHeight = 18.sp),
+                  collapsedMaxLines = 2,
+                )
+                Text(
+                  text = "${ArqTextUtils.formatRelativeTimeArabic(p.createdAtMillis)} • ${p.reactionsCount} إشعال • ${p.repliesCount} رد",
+                  color = TextMuted,
+                  fontSize = 10.5.sp,
+                )
+              }
+            }
+          }
+          if (userPosts.size > visibleUserPosts.size) {
+            item(key = "stats_posts_load_more") {
+              OutlinedButton(
+                onClick = { postsLimit += 30 },
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth().testTag("stats_posts_load_more"),
+              ) {
+                Text("عرض المزيد (${visibleUserPosts.size} من ${userPosts.size})", color = ArqAzureLight, fontSize = 12.sp)
+              }
+            }
+          }
+        }
+      }
+
+      if (!isSelf && onBlockAuthor != null) {
+        TextButton(
+          onClick = {
+            onDismiss()
+            onBlockAuthor()
+          },
+          colors = ButtonDefaults.textButtonColors(contentColor = FireCoral),
+          modifier = Modifier.testTag("stats_block_button"),
+        ) {
+          Icon(Icons.Outlined.Block, null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(6.dp))
+          Text("حظر هذا المستخدم", fontSize = 12.5.sp)
+        }
+      }
+
+      Spacer(Modifier.height(10.dp))
     }
   }
 }

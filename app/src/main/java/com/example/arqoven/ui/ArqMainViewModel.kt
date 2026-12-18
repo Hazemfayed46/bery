@@ -60,10 +60,11 @@ data class ArqGlobalUiState(
   val feedPosts: List<ArqPost> = emptyList(),
   val allPostsRaw: List<ArqPost> = emptyList(),
   val totalFeedCount: Int = 0,
-  val visibleCount: Int = 20,
+  val visibleCount: Int = 30,
   val hasMorePosts: Boolean = false,
-  val pageSize: Int = 20,
+  val pageSize: Int = 30,
   val feedSort: ArqFeedSort = ArqFeedSort.RANKED,
+  val selectedCountry: String = "ALL",
   val readingScale: Float = 1.0f,
   val reactionStates: Map<String, Boolean> = emptyMap(),
   val bookmarkedIds: Set<String> = emptySet(),
@@ -95,6 +96,7 @@ private data class PrefBundle(
   val seedReactions: Set<String>,
   val blockedUids: Set<String>,
   val adsEnabled: Boolean,
+  val feedCountry: String,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -106,12 +108,13 @@ class ArqMainViewModel(
 ) : ViewModel() {
 
   private val _sort = MutableStateFlow(ArqFeedSort.RANKED)
+  private val _selectedCountry = MutableStateFlow("ALL")
   private val _reactions = MutableStateFlow<Map<String, Boolean>>(emptyMap())
   private val _searchFilters = MutableStateFlow(ArqSearchFilters())
   val searchFilters: StateFlow<ArqSearchFilters> = _searchFilters.asStateFlow()
 
   private val _randomSeed = MutableStateFlow(System.currentTimeMillis())
-  private val _visibleLimit = MutableStateFlow(20)
+  private val _visibleLimit = MutableStateFlow(30)
   private val _isRefreshing = MutableStateFlow(false)
 
   private val _actionState = MutableStateFlow<ArqActionState>(ArqActionState.Idle)
@@ -126,11 +129,22 @@ class ArqMainViewModel(
   private val _activeDmTarget = MutableStateFlow<ActiveDmTarget?>(null)
   val activeDmTarget: StateFlow<ActiveDmTarget?> = _activeDmTarget.asStateFlow()
 
+  private val conversationsFlow =
+    repository.observeConversations().catch { e ->
+      if (e is CancellationException) throw e
+      emit(emptyList())
+    }
+
   val activeMessages: StateFlow<List<BeryDirectMessageDoc>> =
-    _activeDmTarget
-      .flatMapLatest { target ->
-        if (target == null) flowOf(emptyList())
-        else repository.observeMessages(repository.conversationIdFor(target.userId))
+    combine(_activeDmTarget, conversationsFlow) { target, convs ->
+      target?.let {
+        val cid = repository.conversationIdFor(it.userId)
+        if (convs.any { c -> c.id == cid }) cid else null
+      }
+    }
+      .flatMapLatest { existingConvId ->
+        if (existingConvId == null) flowOf(emptyList())
+        else repository.observeMessages(existingConvId)
       }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -165,10 +179,7 @@ class ArqMainViewModel(
           if (e is CancellationException) throw e
           emit(emptyList())
         },
-        repository.observeConversations().catch { e ->
-          if (e is CancellationException) throw e
-          emit(emptyList())
-        },
+        conversationsFlow,
       ) { myProf, notifs, convs -> Triple(myProf, notifs, convs) },
     ) { left, right ->
       LiveBundle(
@@ -199,9 +210,11 @@ class ArqMainViewModel(
           preferences.seedReactionIds,
           preferences.blockedUserIds,
           preferences.adsEnabled,
-        ) { sr, blk, ae -> Triple(sr, blk, ae) },
+          preferences.feedCountry,
+        ) { sr, blk, ae, fc -> listOf<Any>(sr, blk, ae, fc) },
       ) { left, right -> left to right },
     ) { a, b ->
+      @Suppress("UNCHECKED_CAST")
       PrefBundle(
         scale = a[0] as Float,
         followPush = a[1] as Boolean,
@@ -210,9 +223,10 @@ class ArqMainViewModel(
         onboardingDone = b.first.first,
         pageSize = b.first.second,
         bookmarks = b.first.third,
-        seedReactions = b.second.first,
-        blockedUids = b.second.second,
-        adsEnabled = b.second.third,
+        seedReactions = b.second[0] as Set<String>,
+        blockedUids = b.second[1] as Set<String>,
+        adsEnabled = b.second[2] as Boolean,
+        feedCountry = b.second[3] as String,
       )
     }
 
@@ -222,8 +236,8 @@ class ArqMainViewModel(
       combine(_sort, _reactions, _randomSeed, _visibleLimit, _isRefreshing) { sort, rx, seed, lim, ref ->
         listOf<Any>(sort, rx, seed, lim, ref)
       },
-      prefBundleFlow,
-    ) { live, ctrl, prefs ->
+      combine(_selectedCountry, prefBundleFlow) { c, p -> c to p },
+    ) { live, ctrl, countryPrefs ->
       @Suppress("UNCHECKED_CAST")
       val sort = ctrl[0] as ArqFeedSort
       @Suppress("UNCHECKED_CAST")
@@ -231,6 +245,8 @@ class ArqMainViewModel(
       val randomSeed = ctrl[2] as Long
       val visibleLimit = ctrl[3] as Int
       val isRefreshing = ctrl[4] as Boolean
+      val selectedCountry = countryPrefs.first
+      val prefs = countryPrefs.second
 
       val allProfiles =
         (live.profiles + BerySeedPosts.seedAuthors).filter { it.userId !in prefs.blockedUids }
@@ -266,7 +282,7 @@ class ArqMainViewModel(
               replyToId = doc.replyToId?.takeIf { it.isNotBlank() },
               authorName = doc.authorName.ifBlank { "عضو" },
               authorAvatar = doc.authorAvatar,
-              country = null,
+              country = doc.country?.takeIf { it.isNotBlank() },
               renamedFrom = doc.renamedFrom,
               subject = doc.subject,
               content = doc.content,
@@ -312,45 +328,70 @@ class ArqMainViewModel(
             root.copy(previewReplies = children.take(3))
           }
 
-      // Merge Google-Play-compliant starter posts so feed is never empty (filtering blocked authors)
+      // Merge starter posts with live Firestore replies and endorse state
       val seedRoots =
         BerySeedPosts.buildSeedPosts()
           .filter { it.authorUid !in prefs.blockedUids }
           .map { sp ->
             val localReacted = sp.id in prefs.seedReactions
+            val mappedSeedReplies =
+              sp.previewReplies
+                .filter { it.authorUid !in prefs.blockedUids }
+                .map { rep ->
+                  val repReacted = rep.id in prefs.seedReactions
+                  rep.copy(
+                    isReactedByMe = repReacted,
+                    isSubscribed = rep.authorUid in subIds,
+                    reactionsCount = rep.reactionsCount + (if (repReacted) 1 else 0),
+                    isBookmarked = rep.id in prefs.bookmarks,
+                  )
+                }
+            val liveChildren = repliesByParent[sp.id].orEmpty()
+            val mergedPreview = (liveChildren + mappedSeedReplies).sortedByDescending { it.createdAtMillis }
             sp.copy(
               isReactedByMe = localReacted,
+              isSubscribed = sp.authorUid in subIds,
               reactionsCount = sp.reactionsCount + (if (localReacted) 1 else 0),
+              repliesCount = sp.repliesCount + liveChildren.size,
               isBookmarked = sp.id in prefs.bookmarks,
-              previewReplies =
-                sp.previewReplies
-                  .filter { it.authorUid !in prefs.blockedUids }
-                  .map { rep ->
-                    val repReacted = rep.id in prefs.seedReactions
-                    rep.copy(
-                      isReactedByMe = repReacted,
-                      reactionsCount = rep.reactionsCount + (if (repReacted) 1 else 0),
-                      isBookmarked = rep.id in prefs.bookmarks,
-                    )
-                  },
+              previewReplies = mergedPreview,
             )
           }
-      val seedAll = seedRoots + seedRoots.flatMap { it.previewReplies }
+      val seedRepliesOnly =
+        seedRoots.flatMap { root -> root.previewReplies.filter { it.isSeedPost } }
 
       val combinedRoots = liveRootPosts + seedRoots
-      val combinedAll = rawLivePosts + seedAll
+      val combinedAll = rawLivePosts + seedRoots + seedRepliesOnly
       val now = System.currentTimeMillis()
+      val activeCountry =
+        live.myProfile?.country?.trim()?.uppercase()?.takeIf { it.length == 2 }
+          ?: java.util.Locale.getDefault().country.trim().uppercase().takeIf { it.length == 2 }
+
+      // Each country receives its own content + 10% from neighboring countries or major news
+      val countryBlendedRoots =
+        if (sort == ArqFeedSort.FRIENDS_CIRCLE || sort == ArqFeedSort.SAVED) {
+          combinedRoots
+        } else {
+          ArqRanking.blendCountryAndNeighborPosts(
+            allItems = combinedRoots,
+            activeCountry = activeCountry,
+            countryOf = { it.country },
+            isAlwaysIncluded = { it.authorUid == currentUserId || it.authorUid in subIds },
+            isMajorNews = { (it.reactionsCount + it.repliesCount * 3) >= 25 },
+            engagementOf = { it.reactionsCount * 3.0 + it.repliesCount * 5.0 },
+          )
+        }
 
       val orderedAll =
         when (sort) {
-          ArqFeedSort.NEWEST -> combinedRoots.sortedByDescending { it.createdAtMillis }
+          ArqFeedSort.NEWEST -> countryBlendedRoots.sortedByDescending { it.createdAtMillis }
           ArqFeedSort.TRENDING ->
-            combinedRoots.sortedByDescending { p ->
+            countryBlendedRoots.sortedByDescending { p ->
               val ageH = ((now - p.createdAtMillis).coerceAtLeast(0L)) / 3_600_000.0
               (p.reactionsCount * 3.0 + p.repliesCount * 5.0) / Math.pow(ageH + 2.0, 0.7)
             }
           ArqFeedSort.FRIENDS_CIRCLE ->
-            combinedRoots.sortedByDescending { p ->
+            countryBlendedRoots.sortedByDescending { p ->
               ArqRanking.computeCircleScore(
                 createdAtMillis = p.createdAtMillis,
                 reactionsCount = p.reactionsCount,
@@ -362,23 +403,31 @@ class ArqMainViewModel(
                 nowMillis = now,
               )
             }
-          ArqFeedSort.RANDOM -> ArqRanking.shuffleWithSeed(combinedRoots, randomSeed)
-          ArqFeedSort.SAVED -> combinedRoots.filter { it.isBookmarked }.sortedByDescending { it.createdAtMillis }
+          ArqFeedSort.RANDOM -> ArqRanking.shuffleWithSeed(countryBlendedRoots, randomSeed)
+          ArqFeedSort.SAVED -> countryBlendedRoots.filter { it.isBookmarked }.sortedByDescending { it.createdAtMillis }
           ArqFeedSort.RANKED -> {
             val scored =
-              combinedRoots.sortedByDescending { p ->
-                ArqRanking.computeForYouScore(
-                  postId = p.id,
-                  createdAtMillis = p.createdAtMillis,
-                  reactionsCount = p.reactionsCount,
-                  repliesCount = p.repliesCount,
-                  hasVisualMedia = p.media.any { it.type == "image" },
-                  hasAudioMedia = p.media.any { it.type == "audio" },
-                  authorUid = p.authorUid,
-                  subscribedUids = subIds,
-                  circleUids = circleUids,
-                  nowMillis = now,
-                )
+              countryBlendedRoots.sortedByDescending { p ->
+                val baseScore =
+                  ArqRanking.computeForYouScore(
+                    postId = p.id,
+                    createdAtMillis = p.createdAtMillis,
+                    reactionsCount = p.reactionsCount,
+                    repliesCount = p.repliesCount,
+                    hasVisualMedia = p.media.any { it.type == "image" },
+                    hasAudioMedia = p.media.any { it.type == "audio" },
+                    authorUid = p.authorUid,
+                    subscribedUids = subIds,
+                    circleUids = circleUids,
+                    nowMillis = now,
+                  )
+                val countryAffinity =
+                  if (!activeCountry.isNullOrBlank() && p.country.equals(activeCountry, ignoreCase = true)) {
+                    24.0
+                  } else {
+                    0.0
+                  }
+                baseScore + countryAffinity
               }
             ArqRanking.diversifyByAuthor(scored) { it.authorUid }
           }
@@ -414,6 +463,7 @@ class ArqMainViewModel(
         hasMorePosts = orderedAll.size > pagedFeed.size,
         pageSize = prefs.pageSize,
         feedSort = sort,
+        selectedCountry = selectedCountry,
         readingScale = prefs.scale,
         reactionStates = reactionMap,
         bookmarkedIds = prefs.bookmarks,
@@ -483,6 +533,9 @@ class ArqMainViewModel(
     }
     viewModelScope.launch {
       preferences.feedSort.collect { saved -> _sort.value = saved }
+    }
+    viewModelScope.launch {
+      preferences.feedCountry.collect { saved -> _selectedCountry.value = saved }
     }
     viewModelScope.launch {
       preferences.pageSize.collect { sz -> _visibleLimit.value = sz }
@@ -578,6 +631,23 @@ class ArqMainViewModel(
     _sort.value = sort
     _visibleLimit.value = uiState.value.pageSize
     viewModelScope.launch { preferences.setFeedSort(sort) }
+  }
+
+  fun setFeedCountry(code: String) {
+    val clean = code.trim().uppercase().ifBlank { "ALL" }.take(6)
+    _selectedCountry.value = clean
+    _visibleLimit.value = uiState.value.pageSize
+    viewModelScope.launch { preferences.setFeedCountry(clean) }
+  }
+
+  fun updateMyCountry(code: String) {
+    val clean = code.trim().uppercase().take(6)
+    if (clean.length < 2) return
+    viewModelScope.launch {
+      repository.updateCountry(clean)
+        .onSuccess { _toastMessage.value = "تم تحديث بلد حسابك" }
+        .onFailure { _toastMessage.value = "تعذر تحديث البلد" }
+    }
   }
 
   fun refreshFeed() {
@@ -685,7 +755,7 @@ class ArqMainViewModel(
   }
 
   fun toggleSubscription(targetUid: String, targetName: String, currentlySubscribed: Boolean) {
-    if (targetUid.startsWith("seed_")) return
+    if (targetUid == currentUserId || targetUid.isBlank()) return
     viewModelScope.launch {
       repository.toggleSubscription(targetUid, targetName, currentlySubscribed)
         .onSuccess { nowSub ->
@@ -714,7 +784,6 @@ class ArqMainViewModel(
   }
 
   fun submitUserReport(targetUid: String, targetName: String, reason: BeryReportReason, details: String) {
-    if (targetUid.startsWith("seed_")) return
     viewModelScope.launch {
       repository.submitUserReport(targetUid, targetName, reason.code, details)
         .onSuccess { _toastMessage.value = "تم إرسال بلاغ ضد $targetName للمراجعة" }
@@ -731,7 +800,7 @@ class ArqMainViewModel(
   }
 
   fun openDmChat(userId: String, displayName: String) {
-    if (userId == currentUserId || userId.startsWith("seed_")) return
+    if (userId == currentUserId || userId.isBlank()) return
     _activeDmTarget.value = ActiveDmTarget(userId, displayName)
   }
 
@@ -740,14 +809,14 @@ class ArqMainViewModel(
   }
 
   fun sendDirectMessage(targetUid: String, targetName: String, text: String) {
-    val myName = uiState.value.myProfile?.displayName ?: "عضو"
+    val myName = resolvedOrFallbackProfile().displayName
     viewModelScope.launch {
       _actionState.value = ArqActionState.Working
       repository.sendDirectMessage(targetUid, targetName, myName, text)
         .onSuccess { _actionState.value = ArqActionState.Idle }
-        .onFailure {
+        .onFailure { err ->
           _actionState.value = ArqActionState.Idle
-          _toastMessage.value = "تعذر إرسال الرسالة"
+          _toastMessage.value = err.localizedMessage?.takeIf { it.isNotBlank() } ?: "تعذر إرسال الرسالة"
         }
     }
   }
@@ -765,6 +834,14 @@ class ArqMainViewModel(
     }
   }
 
+  private fun resolvedOrFallbackProfile(): PublicProfileDoc =
+    uiState.value.myProfile
+      ?: PublicProfileDoc(
+        userId = currentUserId,
+        displayName = "عضو_${currentUserId.take(5).lowercase()}",
+        country = _selectedCountry.value.takeIf { it != "ALL" },
+      )
+
   fun createPost(
     subject: String,
     content: String,
@@ -773,10 +850,7 @@ class ArqMainViewModel(
     quotedAuthorUid: String?,
     onSuccess: (String) -> Unit,
   ) {
-    val profile = uiState.value.myProfile ?: run {
-      _toastMessage.value = "جاري تجهيز حسابك، حاول بعد لحظة"
-      return
-    }
+    val profile = resolvedOrFallbackProfile()
     viewModelScope.launch {
       _actionState.value = ArqActionState.Working
       repository.createPost(profile, subject, content, media, quoted, quotedAuthorUid)
@@ -799,10 +873,7 @@ class ArqMainViewModel(
     media: List<ArqMediaItem>,
     onSuccess: (String) -> Unit = {},
   ) {
-    val profile = uiState.value.myProfile ?: run {
-      _toastMessage.value = "جاري تجهيز حسابك، حاول بعد لحظة"
-      return
-    }
+    val profile = resolvedOrFallbackProfile()
     viewModelScope.launch {
       _actionState.value = ArqActionState.Working
       repository.createReply(profile, parentPost, replyToPost, content, media)

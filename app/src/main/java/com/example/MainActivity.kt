@@ -49,8 +49,29 @@ class MainActivity : ComponentActivity() {
   }
 
   private fun extractDeepLink(intent: Intent?) {
-    val postId = intent?.getStringExtra("bery_post_id")?.takeIf { it.isNotBlank() } ?: return
-    val replyId = intent.getStringExtra("bery_reply_id")?.takeIf { it.isNotBlank() }
-    pendingDeepLink.value = postId to replyId
+    val extraPostId = intent?.getStringExtra("bery_post_id")?.takeIf { it.isNotBlank() }
+    if (extraPostId != null) {
+      val replyId = intent.getStringExtra("bery_reply_id")?.takeIf { it.isNotBlank() }
+      pendingDeepLink.value = "post:$extraPostId" to replyId
+      return
+    }
+    val data = intent?.data ?: return
+    val userQuery = data.getQueryParameter("user")?.takeIf { it.isNotBlank() }
+    if (userQuery != null) {
+      pendingDeepLink.value = "profile:$userQuery" to null
+      return
+    }
+    val postQuery = data.getQueryParameter("post")?.takeIf { it.isNotBlank() }
+    if (postQuery != null) {
+      pendingDeepLink.value = "post:$postQuery" to null
+      return
+    }
+    if (data.scheme == "bery") {
+      val seg = data.lastPathSegment?.takeIf { it.isNotBlank() } ?: return
+      when (data.host) {
+        "profile" -> pendingDeepLink.value = "profile:$seg" to null
+        "post" -> pendingDeepLink.value = "post:$seg" to null
+      }
+    }
   }
 }
