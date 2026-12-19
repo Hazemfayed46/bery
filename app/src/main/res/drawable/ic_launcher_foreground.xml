@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/bery_three_feathers_logo_1797627476454"
+        android:drawable="@drawable/bery_blue_cherries_v2_1797716218114"
         android:gravity="center" />
 </layer-list>

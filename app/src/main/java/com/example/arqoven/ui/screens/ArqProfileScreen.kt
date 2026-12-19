@@ -85,10 +85,12 @@ import com.example.arqoven.overlay.BeryFloatingBubbleService
 import com.example.arqoven.ui.ArqGlobalUiState
 import com.example.arqoven.ui.components.ArqAvatarImage
 import com.example.arqoven.ui.components.ArqPostCard
+import com.example.arqoven.ui.components.ArqovenCompanyBadge
 import com.example.arqoven.ui.components.BeryAdBanner
 import com.example.arqoven.util.ArqMediaHelper
 import com.example.arqoven.util.ArqRanking
 import com.example.arqoven.util.ArqTextUtils
+import com.example.arqoven.util.BeryShareLinks
 import com.example.ui.theme.ArqAmber
 import com.example.ui.theme.ArqAmberContainer
 import com.example.ui.theme.ArqAzureLight
@@ -133,6 +135,8 @@ fun ArqProfileScreen(
   onDeletePost: (ArqPost) -> Unit = {},
   onImageClick: (ArqPost, Int) -> Unit = { _, _ -> },
   onSignOut: () -> Unit,
+  isGuest: Boolean = false,
+  onRequestSignIn: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
@@ -200,9 +204,24 @@ fun ArqProfileScreen(
   }
 
   val shareProfileLink: (String, String) -> Unit = { uid, name ->
-    val webLink = "https://ais-pre-flqiqivizd4ppros7estwg-1048168244493.europe-west2.run.app/?user=$uid"
+    val targetProfile = state.allProfiles.firstOrNull { it.userId == uid }
+    val targetPosts =
+      state.allPostsRaw
+        .filter { it.authorUid == uid && it.parentId == null }
+        .sortedByDescending { it.createdAtMillis }
+    val webLink =
+      BeryShareLinks.buildProfileShareUrl(
+        userId = uid,
+        fullName = name,
+        username = null,
+        postsCount = maxOf(targetProfile?.postsCount ?: 0, targetPosts.size),
+        repliesCount = targetProfile?.repliesCount ?: 0,
+        totalReactions = targetProfile?.totalReactions ?: 0,
+        country = targetProfile?.country,
+        recentPosts = targetPosts,
+      )
     val appLink = "bery://profile/$uid"
-    val shareText = "تواصل مع $name على bery:\n$webLink\n($appLink)"
+    val shareText = "شاهد ملف $name على Bery (للمشاهدة فقط عبر vayval.xo.je):\n$webLink\n($appLink)"
     val intent =
       Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
@@ -235,7 +254,8 @@ fun ArqProfileScreen(
                     Modifier
                       .minimumInteractiveComponentSize()
                       .clickable {
-                        avatarPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        if (isGuest) onRequestSignIn()
+                        else avatarPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                       }
                       .testTag("change_avatar_button"),
                 ) {
@@ -250,12 +270,18 @@ fun ArqProfileScreen(
 
               Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                  text = profile?.displayName ?: "عضو bery",
+                  text = if (isGuest) "زائر في bery" else (profile?.displayName ?: "عضو bery"),
                   style = MaterialTheme.typography.titleLarge,
                   color = GreentextLime,
                   fontWeight = FontWeight.Bold,
                 )
-                if (!userEmail.isNullOrBlank()) {
+                if (isGuest) {
+                  Text(
+                    text = "سجّل الدخول للنشر والتأييد والمراسلة وتخصيص حسابك",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                  )
+                } else if (!userEmail.isNullOrBlank()) {
                   Text(userEmail, style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 }
               }
@@ -279,8 +305,12 @@ fun ArqProfileScreen(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               OutlinedButton(
                 onClick = {
-                  renameInput = profile?.displayName.orEmpty()
-                  showRenameDialog = true
+                  if (isGuest) {
+                    onRequestSignIn()
+                  } else {
+                    renameInput = profile?.displayName.orEmpty()
+                    showRenameDialog = true
+                  }
                 },
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.weight(1f).testTag("open_rename_dialog_button"),
@@ -288,7 +318,7 @@ fun ArqProfileScreen(
                 Icon(Icons.Outlined.Edit, null, tint = ArqAzureLight, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                  if (daysLeft > 0) "بعد $daysLeft يوم" else "تغيير الاسم",
+                  if (isGuest) "تسجيل الدخول" else if (daysLeft > 0) "بعد $daysLeft يوم" else "تغيير الاسم",
                   color = TextPrimary,
                   fontSize = 12.sp,
                 )
@@ -826,17 +856,37 @@ fun ArqProfileScreen(
         }
       }
 
-      // Sign out
+      // Sign in (Guest) or Sign out (Authenticated)
       item(key = "sign_out_item") {
-        Button(
-          onClick = onSignOut,
-          colors = ButtonDefaults.buttonColors(containerColor = DangerRed.copy(alpha = 0.14f), contentColor = DangerRed),
-          shape = RoundedCornerShape(14.dp),
-          modifier = Modifier.fillMaxWidth().height(50.dp).testTag("sign_out_button"),
+        if (isGuest) {
+          Button(
+            onClick = onRequestSignIn,
+            colors = ButtonDefaults.buttonColors(containerColor = ArqAmber, contentColor = Color.White),
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth().height(52.dp).testTag("profile_guest_sign_in_button"),
+          ) {
+            Text("تسجيل الدخول أو إنشاء حساب", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+          }
+        } else {
+          Button(
+            onClick = onSignOut,
+            colors = ButtonDefaults.buttonColors(containerColor = DangerRed.copy(alpha = 0.14f), contentColor = DangerRed),
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth().height(50.dp).testTag("sign_out_button"),
+          ) {
+            Icon(Icons.AutoMirrored.Outlined.Logout, null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("عرض رمز نقل الجهاز", fontWeight = FontWeight.Bold)
+          }
+        }
+      }
+
+      item(key = "arqoven_brand_footer") {
+        Box(
+          modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 18.dp),
+          contentAlignment = Alignment.Center,
         ) {
-          Icon(Icons.AutoMirrored.Outlined.Logout, null, modifier = Modifier.size(18.dp))
-          Spacer(modifier = Modifier.width(8.dp))
-          Text("تسجيل الخروج", fontWeight = FontWeight.Bold)
+          ArqovenCompanyBadge(compact = true)
         }
       }
     }

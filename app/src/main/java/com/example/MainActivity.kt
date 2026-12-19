@@ -24,8 +24,9 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     extractDeepLink(intent)
+    val appCtx = applicationContext
     lifecycleScope.launch(Dispatchers.IO) {
-      runCatching { MobileAds.initialize(this@MainActivity) }
+      runCatching { MobileAds.initialize(appCtx) }
     }
     enableEdgeToEdge(
       statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),

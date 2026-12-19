@@ -65,6 +65,12 @@ fun BeryAdBanner(
             AdView(ctx).apply {
               setAdSize(AdSize.BANNER)
               this.adUnitId = adUnitId
+              adListener =
+                object : com.google.android.gms.ads.AdListener() {
+                  override fun onAdFailedToLoad(error: com.google.android.gms.ads.LoadAdError) {
+                    visibility = android.view.View.GONE
+                  }
+                }
               loadAd(AdRequest.Builder().build())
             }
           }.getOrElse {
@@ -75,6 +81,11 @@ fun BeryAdBanner(
               gravity = android.view.Gravity.CENTER
               setPadding(16, 20, 16, 20)
             }
+          }
+        },
+        onRelease = { view ->
+          if (view is AdView) {
+            runCatching { view.destroy() }
           }
         },
         modifier = Modifier.fillMaxWidth(),

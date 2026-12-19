@@ -33,13 +33,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -146,6 +150,9 @@ fun ArqFeedScreen(
   onAuthorClick: (authorUid: String) -> Unit,
   onImageClick: (post: ArqPost, imageIndex: Int) -> Unit,
   onEnableNotifications: () -> Unit,
+  onOpenNotifications: () -> Unit = {},
+  onOpenMessages: () -> Unit = {},
+  onAuthorWatched: (authorUid: String, seconds: Long) -> Unit = { _, _ -> },
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
@@ -174,6 +181,13 @@ fun ArqFeedScreen(
     if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 24) {
       onBarsVisibilityChange(true)
     }
+  }
+
+  LaunchedEffect(listState.firstVisibleItemIndex, state.feedPosts) {
+    val idx = (listState.firstVisibleItemIndex - 2).coerceAtLeast(0)
+    val visibleAuthor = state.feedPosts.getOrNull(idx)?.authorUid ?: return@LaunchedEffect
+    kotlinx.coroutines.delay(4_000L)
+    onAuthorWatched(visibleAuthor, 4L)
   }
 
   val nestedScrollConnection = remember {
@@ -206,16 +220,50 @@ fun ArqFeedScreen(
           compact = true,
           trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-              if (!notifGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                IconButton(
-                  onClick = { notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
-                  modifier = Modifier.testTag("feed_enable_notif_button"),
-                ) {
+              IconButton(
+                onClick = onOpenMessages,
+                modifier = Modifier.testTag("feed_messages_button"),
+              ) {
+                Icon(
+                  imageVector = Icons.AutoMirrored.Outlined.Chat,
+                  contentDescription = "الرسائل",
+                  tint = ArqAzureLight,
+                  modifier = Modifier.size(20.dp),
+                )
+              }
+              IconButton(
+                onClick = {
+                  if (!notifGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                  }
+                  onOpenNotifications()
+                },
+                modifier = Modifier.testTag("feed_notifications_button"),
+              ) {
+                if (state.unreadNotificationsCount > 0) {
+                  BadgedBox(
+                    badge = {
+                      Badge(containerColor = Color(0xFFE11D48), contentColor = Color.White) {
+                        Text(
+                          if (state.unreadNotificationsCount > 9) "9+"
+                          else "${state.unreadNotificationsCount}",
+                        )
+                      }
+                    },
+                  ) {
+                    Icon(
+                      imageVector = Icons.Outlined.Notifications,
+                      contentDescription = "الإشعارات",
+                      tint = ArqAzureLight,
+                      modifier = Modifier.size(20.dp),
+                    )
+                  }
+                } else {
                   Icon(
-                    imageVector = Icons.Outlined.NotificationsActive,
-                    contentDescription = "تفعيل الإشعارات",
+                    imageVector = Icons.Outlined.Notifications,
+                    contentDescription = "الإشعارات",
                     tint = ArqAzureLight,
-                    modifier = Modifier.size(21.dp),
+                    modifier = Modifier.size(20.dp),
                   )
                 }
               }
@@ -227,7 +275,7 @@ fun ArqFeedScreen(
                   imageVector = Icons.Outlined.Refresh,
                   contentDescription = "تحديث المنشورات",
                   tint = ArqAzureLight,
-                  modifier = Modifier.size(21.dp),
+                  modifier = Modifier.size(20.dp),
                 )
               }
               IconButton(
@@ -238,7 +286,7 @@ fun ArqFeedScreen(
                   imageVector = if (showSearchPanel) Icons.Filled.Close else Icons.Outlined.Search,
                   contentDescription = "بحث متقدم",
                   tint = if (showSearchPanel || searchActive) ArqAzureLight else TextPrimary,
-                  modifier = Modifier.size(22.dp),
+                  modifier = Modifier.size(21.dp),
                 )
               }
             }
@@ -362,59 +410,35 @@ fun ArqFeedScreen(
             }
           }
 
-          // 3. Algorithm Selector Chips (Country + 10% neighbors blended automatically)
-          item(key = "algorithm_bar") {
-            Row(
-              modifier =
-                Modifier
-                  .fillMaxWidth()
-                  .horizontalScroll(rememberScrollState())
-                  .padding(horizontal = 12.dp, vertical = 4.dp),
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              ArqFeedSort.entries.forEach { sort ->
-                val selected = !searchActive && state.feedSort == sort
-                Surface(
-                  color = if (selected) ArqAmber else CharcoalElevated,
-                  shape = RoundedCornerShape(20.dp),
-                  modifier =
-                    Modifier
-                      .minimumInteractiveComponentSize()
-                      .clickable {
-                        searchActive = false
-                        onSelectSort(sort)
-                      }
-                      .testTag("sort_chip_${sort.name.lowercase()}"),
-                ) {
-                  Text(
-                    text = sort.label,
-                    color = if (selected) Color.White else TextSecondary,
-                    fontSize = 12.5.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                  )
-                }
-              }
-
-              if (state.feedSort == ArqFeedSort.RANDOM && !searchActive) {
+          // 3. No feed mode bar on default feed — always hybrid random algorithm.
+          //    Show a minimal back pill only when the user explicitly opened Saved Posts from Profile.
+          if (state.feedSort == ArqFeedSort.SAVED) {
+            item(key = "saved_only_banner") {
+              Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.Start,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
                 Surface(
                   color = ArqAmberContainer,
                   shape = RoundedCornerShape(20.dp),
                   modifier =
                     Modifier
                       .minimumInteractiveComponentSize()
-                      .clickable { onRefreshRandom() }
-                      .testTag("shuffle_random_button"),
+                      .clickable {
+                        searchActive = false
+                        onSelectSort(ArqFeedSort.RANKED)
+                        onRefreshRandom()
+                      }
+                      .testTag("saved_back_to_feed_pill"),
                 ) {
-                  Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                  ) {
-                    Icon(Icons.Outlined.Shuffle, contentDescription = "ترتيب عشوائي جديد", tint = ArqAzureLight, modifier = Modifier.size(16.dp))
-                    Text("خلط", color = ArqAzureLight, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                  }
+                  Text(
+                    text = "المحفوظات • اضغط للعودة للخلاصة العشوائية",
+                    color = ArqAzureLight,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                  )
                 }
               }
             }

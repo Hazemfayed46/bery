@@ -1,0 +1,175 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>ARQOVEN | Technology Group</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #ffffff;
+    font-family: Arial, Helvetica, sans-serif;
+    padding: 20px;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(18px, 4vw, 38px);
+    width: min(100%, 850px);
+    padding: 25px;
+}
+
+.symbol {
+    width: clamp(105px, 22vw, 190px);
+    flex-shrink: 0;
+}
+
+.brand-info {
+    text-align: left;
+    min-width: 0;
+}
+
+.brand-name {
+    margin: 0;
+    color: #071A3A;
+    font-size: clamp(30px, 6vw, 58px);
+    font-weight: 800;
+    letter-spacing: clamp(1px, 0.5vw, 4px);
+    line-height: 1.1;
+}
+
+.tagline {
+    margin: 12px 0 0;
+    color: #174B91;
+    font-size: clamp(10px, 2vw, 15px);
+    font-weight: 700;
+    letter-spacing: clamp(1px, 0.4vw, 3px);
+}
+
+.divider {
+    width: 100%;
+    max-width: 350px;
+    height: 2px;
+    background: linear-gradient(
+        90deg,
+        #071A3A,
+        #4D8FE5,
+        #DCE8F7
+    );
+    margin: 17px 0;
+}
+
+.description {
+    margin: 0;
+    color: #63758F;
+    font-size: clamp(9px, 1.5vw, 12px);
+    line-height: 1.8;
+    letter-spacing: 1.2px;
+}
+
+@media (max-width: 480px) {
+    .brand {
+        flex-direction: column;
+        text-align: center;
+        gap: 20px;
+        padding: 15px 5px;
+    }
+
+    .brand-info {
+        text-align: center;
+    }
+
+    .symbol {
+        width: 130px;
+    }
+
+    .divider {
+        margin: 14px auto;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<main class="brand">
+
+    <!-- ARQOVEN Emblem -->
+    <svg class="symbol"
+         viewBox="0 0 220 220"
+         xmlns="http://www.w3.org/2000/svg"
+         role="img"
+         aria-label="ARQOVEN emblem">
+
+        <defs>
+            <linearGradient id="darkBlue"
+                x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#245FA8"/>
+                <stop offset="50%" stop-color="#0B2F65"/>
+                <stop offset="100%" stop-color="#041329"/>
+            </linearGradient>
+        </defs>
+
+        <g transform="translate(110 104)"
+           fill="url(#darkBlue)">
+
+            <path d="M-8 -9 C-27 -29 -28 -55 -14 -76
+                     C7 -55 5 -29 0 -13 Z"/>
+
+            <path d="M4 -13 C2 -40 17 -62 38 -72
+                     C45 -48 29 -27 13 -8 Z"/>
+
+            <path d="M13 -7 C34 -28 57 -31 76 -19
+                     C63 1 40 6 15 2 Z"/>
+
+            <path d="M15 5 C38 0 61 11 68 31
+                     C46 38 28 24 12 14 Z"/>
+
+            <path d="M8 15 C21 35 16 57 0 72
+                     C-12 51 -5 32 0 14 Z"/>
+
+            <path d="M-9 13 C-17 35 -37 47 -58 42
+                     C-51 22 -32 12 -13 5 Z"/>
+
+            <path d="M-14 1 C-37 7 -56 -6 -63 -25
+                     C-42 -33 -26 -19 -12 -7 Z"/>
+
+        </g>
+
+        <circle cx="110" cy="104" r="5" fill="#FFFFFF"/>
+    </svg>
+
+    <!-- Brand Text -->
+    <section class="brand-info">
+
+        <h1 class="brand-name">ARQOVEN</h1>
+
+        <p class="tagline">
+            TECHNOLOGY GROUP
+        </p>
+
+        <div class="divider"></div>
+
+        <p class="description">
+            TECHNOLOGY · SYSTEMS · INNOVATION
+        </p>
+
+    </section>
+
+</main>
+
+</body>
+</html>

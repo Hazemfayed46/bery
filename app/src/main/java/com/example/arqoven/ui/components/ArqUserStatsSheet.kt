@@ -205,12 +205,11 @@ fun ArqUserStatsSheet(
         }
       }
 
-      // Share Profile Link Button (always available for self and others)
+      // Share Profile Link Button (read-only view via vayval.xo.je)
       OutlinedButton(
         onClick = {
-          val link = "https://ais-pre-flqiqivizd4ppros7estwg-1048168244493.europe-west2.run.app/?user=${profile.userId}"
-          val deep = "bery://profile/${profile.userId}"
-          val shareText = "شاهد ملف ${profile.displayName} على bery:\n$link\n($deep)"
+          val link = com.example.arqoven.util.BeryShareLinks.buildProfileShareUrl(profile, userPosts)
+          val shareText = "شاهد ملف ${profile.displayName} على Bery (مشاهدة فقط):\n$link"
           val intent =
             Intent(Intent.ACTION_SEND).apply {
               type = "text/plain"
@@ -224,7 +223,7 @@ fun ArqUserStatsSheet(
       ) {
         Icon(Icons.Outlined.Share, contentDescription = null, tint = ArqAzureLight, modifier = Modifier.size(17.dp))
         Spacer(Modifier.width(8.dp))
-        Text("مشاركة رابط الملف الشخصي", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        Text("مشاركة رابط الملف عبر vayval.xo.je", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
       }
 
       if (userPosts.isNotEmpty()) {
@@ -238,7 +237,7 @@ fun ArqUserStatsSheet(
           modifier = Modifier.align(Alignment.Start),
         )
         LazyColumn(
-          modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp),
+          modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
           verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           items(visibleUserPosts, key = { it.id }) { p ->
@@ -253,15 +252,27 @@ fun ArqUserStatsSheet(
                     onOpenPost(p.parentId ?: p.id)
                   },
             ) {
-              Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+              Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (p.subject.isNotBlank()) {
                   Text(p.subject, color = ArqAmber, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                BeryExpandableText(
-                  text = p.content.ifBlank { "منشور يحتوي على وسائط" },
-                  style = TextStyle(color = TextSecondary, fontSize = 12.sp, lineHeight = 18.sp),
-                  collapsedMaxLines = 2,
-                )
+                if (p.content.isNotBlank()) {
+                  BeryExpandableText(
+                    text = p.content,
+                    style = TextStyle(color = TextSecondary, fontSize = 12.sp, lineHeight = 18.sp),
+                    collapsedMaxLines = 2,
+                  )
+                }
+                if (p.media.isNotEmpty()) {
+                  ArqMediaGrid(
+                    mediaItems = p.media,
+                    compact = true,
+                    onImageClick = {
+                      onDismiss()
+                      onOpenPost(p.parentId ?: p.id)
+                    },
+                  )
+                }
                 Text(
                   text = "${ArqTextUtils.formatRelativeTimeArabic(p.createdAtMillis)} • ${p.reactionsCount} إشعال • ${p.repliesCount} رد",
                   color = TextMuted,

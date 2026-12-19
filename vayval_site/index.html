@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="description" content="Bery by ARQOVEN | Technology Group — عارض المنشورات والملفات للمشاهدة فقط مع فتح مباشر في التطبيق." />
+  <title>Bery — vayval.xo.je</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #0a0e16;
+      --elevated: #111827;
+      --border: #1f2b42;
+      --blue: #2f81f7;
+      --cyan: #38bdf8;
+      --emerald: #10b981;
+      --text: #f3f6fb;
+      --text-sec: #a8b5ca;
+      --text-muted: #6c7c96;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 16% 12%, rgba(47, 129, 247, 0.24), transparent 44%),
+        radial-gradient(circle at 86% 84%, rgba(16, 185, 129, 0.16), transparent 46%),
+        var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Arabic", Arial, sans-serif;
+      line-height: 1.65;
+      padding: 18px;
+    }
+
+    .container {
+      width: min(100%, 720px);
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 12px 16px;
+      background: rgba(10, 14, 22, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      backdrop-filter: blur(10px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .cherry-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: #000000;
+      border: 1px solid rgba(47, 129, 247, 0.55);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 21px;
+      font-weight: 800;
+      margin: 0;
+      background: linear-gradient(90deg, #38bdf8, #2f81f7, #10b981);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-sub {
+      margin: 0;
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .readonly-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #93c5fd;
+      background: rgba(47, 129, 247, 0.14);
+      border: 1px solid rgba(47, 129, 247, 0.42);
+      padding: 6px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .app-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: linear-gradient(135deg, rgba(47, 129, 247, 0.18), rgba(16, 185, 129, 0.10));
+      border: 1px solid rgba(47, 129, 247, 0.42);
+      border-radius: 16px;
+      padding: 12px 16px;
+    }
+
+    .app-banner p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .open-app-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      background: var(--blue);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 10px 18px;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    .open-app-btn:hover { opacity: 0.92; transform: translateY(-1px); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5);
+    }
+
+    .header-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .avatar {
+      width: 50px;
+      height: 50px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #2f81f7, #0b2f65);
+      color: #fff;
+      font-weight: 800;
+      font-size: 20px;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+
+    .avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .author-name {
+      margin: 0;
+      font-size: 16.5px;
+      font-weight: 800;
+      color: #7dd3fc;
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      align-items: center;
+    }
+
+    .chip {
+      font-size: 11px;
+      font-weight: 700;
+      color: #93c5fd;
+      background: rgba(47, 129, 247, 0.14);
+      border: 1px solid rgba(47, 129, 247, 0.35);
+      border-radius: 6px;
+      padding: 2px 8px;
+    }
+
+    .source-chip {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--emerald);
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 6px;
+      padding: 2px 8px;
+    }
+
+    .subject {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .content {
+      margin: 0;
+      font-size: 15.5px;
+      color: var(--text-sec);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+    }
+
+    .gallery img {
+      width: 100%;
+      max-height: 420px;
+      object-fit: cover;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: #000;
+    }
+
+    .audio-box {
+      background: var(--elevated);
+      border: 1px solid rgba(47, 129, 247, 0.35);
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .audio-box span {
+      font-size: 12px;
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .audio-box audio {
+      width: 100%;
+      height: 36px;
+    }
+
+    .media-note {
+      font-size: 12.5px;
+      color: var(--emerald);
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      padding: 8px 12px;
+      border-radius: 12px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+      gap: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .stat-box {
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--cyan);
+      margin: 0;
+    }
+
+    .stat-lbl {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin: 2px 0 0;
+    }
+
+    .recent-item {
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .recent-item h3 {
+      margin: 0;
+      font-size: 14.5px;
+      color: var(--text);
+    }
+
+    .recent-item p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-sec);
+      white-space: pre-wrap;
+    }
+
+    .loading {
+      text-align: center;
+      color: var(--text-sec);
+      padding: 28px 12px;
+      font-size: 14px;
+    }
+
+    .notice {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      background: rgba(17, 24, 39, 0.72);
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      text-align: center;
+    }
+
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 14px;
+      color: var(--text-muted);
+      font-size: 12px;
+      direction: ltr;
+    }
+
+    .arqoven-lockup {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .arqoven-lockup strong {
+      display: block;
+      color: var(--text);
+      font-size: 13px;
+      letter-spacing: 2px;
+      line-height: 1.1;
+    }
+
+    .arqoven-lockup span {
+      display: block;
+      color: #60a5fa;
+      font-size: 9px;
+      letter-spacing: 1.6px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="topbar">
+      <div class="brand">
+        <div class="cherry-mark" aria-hidden="true">
+          <!-- Blue Twin-Cherries Emblem -->
+          <svg viewBox="0 0 64 64" width="28" height="28" xmlns="http://www.w3.org/2000/svg">
+            <path d="M22 36 C24 22 32 14 38 10 C42 15 44 24 44 37" fill="none" stroke="#10b981" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M35 12 C43 7 50 9 53 14 C46 18 39 17 35 12 Z" fill="#10b981"/>
+            <circle cx="22" cy="43" r="11" fill="#2f81f7"/>
+            <circle cx="43" cy="45" r="10.5" fill="#1d4ed8"/>
+            <circle cx="18.5" cy="39" r="3" fill="#bae6fd" opacity="0.85"/>
+            <circle cx="39.5" cy="41" r="2.7" fill="#bae6fd" opacity="0.75"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Bery</h1>
+          <p class="brand-sub">vayval.xo.je</p>
+        </div>
+      </div>
+      <div class="readonly-badge">للمشاهدة فقط • Read-only</div>
+    </header>
+
+    <div id="appBanner" class="app-banner" style="display:none;">
+      <p id="appBannerText">افتح هذا المحتوى مباشرة داخل تطبيق Bery إذا كان مثبتاً على جهازك</p>
+      <a id="openAppBtn" class="open-app-btn" href="bery://">فتح في تطبيق Bery</a>
+    </div>
+
+    <section id="viewer" class="card" aria-live="polite">
+      <div class="loading">جاري التحميل والاتصال بقاعدة بيانات Firebase...</div>
+    </section>
+
+    <p class="notice">
+      هذه الصفحة مخصصة لعرض المنشورات والملفات الشخصية والوسائط من تطبيق <strong>Bery</strong> للعرض والمشاهدة فقط — لا توجد إعجابات أو تعليقات أو مراسلة أو تسجيل دخول على الموقع.
+    </p>
+
+    <footer class="footer">
+      <div class="arqoven-lockup">
+        <svg viewBox="0 0 220 220" width="38" height="38" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ARQOVEN emblem">
+          <defs>
+            <linearGradient id="arqBlue" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#245FA8"/>
+              <stop offset="50%" stop-color="#0B2F65"/>
+              <stop offset="100%" stop-color="#041329"/>
+            </linearGradient>
+          </defs>
+          <g transform="translate(110 104)" fill="url(#arqBlue)">
+            <path d="M-8 -9 C-27 -29 -28 -55 -14 -76 C7 -55 5 -29 0 -13 Z"/>
+            <path d="M4 -13 C2 -40 17 -62 38 -72 C45 -48 29 -27 13 -8 Z"/>
+            <path d="M13 -7 C34 -28 57 -31 76 -19 C63 1 40 6 15 2 Z"/>
+            <path d="M15 5 C38 0 61 11 68 31 C46 38 28 24 12 14 Z"/>
+            <path d="M8 15 C21 35 16 57 0 72 C-12 51 -5 32 0 14 Z"/>
+            <path d="M-9 13 C-17 35 -37 47 -58 42 C-51 22 -32 12 -13 5 Z"/>
+            <path d="M-14 1 C-37 7 -56 -6 -63 -25 C-42 -33 -26 -19 -12 -7 Z"/>
+          </g>
+          <circle cx="110" cy="104" r="5" fill="#FFFFFF"/>
+        </svg>
+        <div>
+          <strong>ARQOVEN</strong>
+          <span>TECHNOLOGY GROUP</span>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      // ============================================================
+      // Firebase Firestore REST Configuration (Bery Project)
+      // ============================================================
+      const FIREBASE_PROJECT_ID = "precise-equator-444112-j4";
+      const FIRESTORE_DB_ID = "ai-studio-android-voidchan-4fed61a6-c94b-43f1-bcfe-0ee38b1c3194";
+      const FIRESTORE_BASE =
+        "https://firestore.googleapis.com/v1/projects/" +
+        encodeURIComponent(FIREBASE_PROJECT_ID) +
+        "/databases/" +
+        encodeURIComponent(FIRESTORE_DB_ID) +
+        "/documents";
+      const ANDROID_PACKAGE = "com.aistudio.voidboard.xqmkzp";
+
+      const viewer = document.getElementById("viewer");
+      const appBanner = document.getElementById("appBanner");
+      const openAppBtn = document.getElementById("openAppBtn");
+
+      function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (typeof text === "string") node.textContent = text;
+        return node;
+      }
+
+      function clearNode(node) {
+        while (node.firstChild) node.removeChild(node.firstChild);
+      }
+
+      function safeMediaUrl(raw) {
+        if (typeof raw !== "string" || !raw.trim()) return null;
+        const val = raw.trim();
+        if (val.startsWith("data:image/") || val.startsWith("data:audio/")) return val;
+        try {
+          const u = new URL(val);
+          return (u.protocol === "https:" || u.protocol === "http:") ? u.href : null;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function formatTime(ms) {
+        const num = Number(ms);
+        if (!Number.isFinite(num) || num <= 0) return "";
+        try {
+          return new Date(num).toLocaleString("ar", { dateStyle: "medium", timeStyle: "short" });
+        } catch (_) {
+          return new Date(num).toISOString().slice(0, 10);
+        }
+      }
+
+      // Auto deep-link into the installed Bery Android app when sharing a post or profile
+      function setupAppHandoff(kind, id) {
+        if (!id) return;
+        const path = kind === "profile" ? "profile/" + encodeURIComponent(id) : "post/" + encodeURIComponent(id);
+        const schemeUrl = "bery://" + path;
+        const isAndroid = /Android/i.test(navigator.userAgent || "");
+        const fallbackUrl = encodeURIComponent(window.location.href);
+        const intentUrl =
+          "intent://" + path +
+          "#Intent;scheme=bery;package=" + ANDROID_PACKAGE +
+          ";S.browser_fallback_url=" + fallbackUrl + ";end";
+
+        appBanner.style.display = "flex";
+        openAppBtn.href = isAndroid ? intentUrl : schemeUrl;
+
+        // One-time silent attempt to hand off to the installed app without trapping the user
+        const flagKey = "bery_tried_" + kind + "_" + id;
+        if (!sessionStorage.getItem(flagKey)) {
+          sessionStorage.setItem(flagKey, "1");
+          if (isAndroid) {
+            const iframe = document.createElement("iframe");
+            iframe.style.display = "none";
+            iframe.src = schemeUrl;
+            document.body.appendChild(iframe);
+            setTimeout(() => { if (iframe.parentNode) iframe.parentNode.removeChild(iframe); }, 1800);
+          }
+        }
+      }
+
+      function decodeHashData() {
+        const hash = window.location.hash || "";
+        const idx = hash.indexOf("data=");
+        if (idx === -1) return null;
+        let b64 = hash.slice(idx + 5).split("&")[0];
+        if (!b64) return null;
+        b64 = b64.replace(/-/g, "+").replace(/_/g, "/");
+        while (b64.length % 4 !== 0) b64 += "=";
+        try {
+          const binary = atob(b64);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          return JSON.parse(new TextDecoder("utf-8").decode(bytes));
+        } catch (_) {
+          return null;
+        }
+      }
+
+      // Firestore REST field decoder
+      function decodeFsValue(val) {
+        if (!val || typeof val !== "object") return null;
+        if ("stringValue" in val) return val.stringValue;
+        if ("integerValue" in val) return Number(val.integerValue);
+        if ("doubleValue" in val) return Number(val.doubleValue);
+        if ("booleanValue" in val) return Boolean(val.booleanValue);
+        if ("timestampValue" in val) return Date.parse(val.timestampValue) || 0;
+        if ("nullValue" in val) return null;
+        if ("arrayValue" in val) return (val.arrayValue.values || []).map(decodeFsValue);
+        if ("mapValue" in val) {
+          const out = {};
+          const f = val.mapValue.fields || {};
+          Object.keys(f).forEach((k) => { out[k] = decodeFsValue(f[k]); });
+          return out;
+        }
+        return null;
+      }
+
+      function decodeFsDoc(doc) {
+        if (!doc || !doc.fields) return null;
+        const out = { _id: (doc.name || "").split("/").pop() || "" };
+        Object.keys(doc.fields).forEach((k) => { out[k] = decodeFsValue(doc.fields[k]); });
+        return out;
+      }
+
+      async function fetchFirestorePost(postId) {
+        const res = await fetch(FIRESTORE_BASE + "/posts/" + encodeURIComponent(postId), { mode: "cors" });
+        if (!res.ok) throw new Error("HTTP_" + res.status);
+        const doc = decodeFsDoc(await res.json());
+        if (!doc) throw new Error("EMPTY");
+        const media = Array.isArray(doc.media) ? doc.media : [];
+        return {
+          kind: "post",
+          source: "Firebase",
+          id: doc._id || postId,
+          author: doc.authorName || "عضو Bery",
+          avatar: doc.authorAvatar || "",
+          country: doc.country || "",
+          subject: doc.subject || "",
+          content: doc.content || "",
+          reactions: Number(doc.reactionsCount || 0),
+          replies: Number(doc.repliesCount || 0),
+          ts: Number(doc.createdAt || 0),
+          images: media.filter((m) => m && m.type === "image" && m.url).map((m) => m.url),
+          audios: media.filter((m) => m && m.type === "audio" && m.url).map((m) => ({ url: m.url, name: m.name || "تعليق صوتي" })),
+        };
+      }
+
+      async function fetchFirestoreProfile(userId) {
+        const res = await fetch(FIRESTORE_BASE + "/public_profiles/" + encodeURIComponent(userId), { mode: "cors" });
+        if (!res.ok) throw new Error("HTTP_" + res.status);
+        const prof = decodeFsDoc(await res.json());
+        if (!prof) throw new Error("EMPTY");
+
+        let recent = [];
+        try {
+          const qRes = await fetch(FIRESTORE_BASE + ":runQuery", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              structuredQuery: {
+                from: [{ collectionId: "posts" }],
+                where: {
+                  fieldFilter: {
+                    field: { fieldPath: "authorUid" },
+                    op: "EQUAL",
+                    value: { stringValue: userId },
+                  },
+                },
+                limit: 12,
+              },
+            }),
+          });
+          if (qRes.ok) {
+            const rows = await qRes.json();
+            recent = rows
+              .map((r) => decodeFsDoc(r.document))
+              .filter((d) => d && !d.parentId)
+              .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+              .slice(0, 8)
+              .map((d) => ({
+                id: d._id,
+                subject: d.subject || "",
+                content: d.content || "",
+                reactions: Number(d.reactionsCount || 0),
+                replies: Number(d.repliesCount || 0),
+                images: (Array.isArray(d.media) ? d.media : []).filter((m) => m && m.type === "image" && m.url).map((m) => m.url),
+                audios: (Array.isArray(d.media) ? d.media : []).filter((m) => m && m.type === "audio" && m.url).map((m) => ({ url: m.url, name: m.name || "تعليق صوتي" })),
+              }));
+          }
+        } catch (_) {}
+
+        return {
+          kind: "profile",
+          source: "Firebase",
+          id: userId,
+          name: prof.displayName || "عضو Bery",
+          avatar: prof.avatarData || "",
+          country: prof.country || "",
+          posts: Number(prof.postsCount || recent.length),
+          replies: Number(prof.repliesCount || 0),
+          reactions: Number(prof.totalReactions || 0),
+          recent,
+        };
+      }
+
+      async function fetchFirestoreLatestPosts() {
+        const res = await fetch(FIRESTORE_BASE + "/posts?pageSize=20", { mode: "cors" });
+        if (!res.ok) throw new Error("HTTP_" + res.status);
+        const json = await res.json();
+        const docs = (json.documents || []).map(decodeFsDoc).filter((d) => d && !d.parentId);
+        // Hybrid shuffle on web viewer
+        for (let i = docs.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = docs[i]; docs[i] = docs[j]; docs[j] = tmp;
+        }
+        return docs.slice(0, 10);
+      }
+
+      function renderAvatar(name, rawUrl) {
+        const box = el("div", "avatar");
+        const safe = safeMediaUrl(rawUrl);
+        if (safe) {
+          const img = document.createElement("img");
+          img.src = safe;
+          img.alt = name;
+          img.referrerPolicy = "no-referrer";
+          box.appendChild(img);
+        } else {
+          box.textContent = (name || "B").charAt(0).toUpperCase();
+        }
+        return box;
+      }
+
+      function renderMedia(images, audios, imgCountHint, hasAudioHint) {
+        const frag = document.createDocumentFragment();
+        const safeImgs = (Array.isArray(images) ? images : []).map(safeMediaUrl).filter(Boolean);
+        if (safeImgs.length > 0) {
+          const gallery = el("div", "gallery");
+          safeImgs.slice(0, 4).forEach((href) => {
+            const img = document.createElement("img");
+            img.src = href;
+            img.alt = "صورة مرفقة في Bery";
+            img.loading = "lazy";
+            img.referrerPolicy = "no-referrer";
+            gallery.appendChild(img);
+          });
+          frag.appendChild(gallery);
+        }
+        const safeAudios = (Array.isArray(audios) ? audios : []).filter((a) => a && safeMediaUrl(a.url));
+        safeAudios.slice(0, 2).forEach((a) => {
+          const wrap = el("div", "audio-box");
+          wrap.appendChild(el("span", "", a.name || "تعليق صوتي"));
+          const player = document.createElement("audio");
+          player.controls = true;
+          player.preload = "none";
+          player.src = safeMediaUrl(a.url);
+          wrap.appendChild(player);
+          frag.appendChild(wrap);
+        });
+        const extraImgs = Number(imgCountHint || 0) > 0 && safeImgs.length === 0;
+        const extraAudio = Boolean(hasAudioHint) && safeAudios.length === 0;
+        if (extraImgs || extraAudio) {
+          const parts = [];
+          if (extraImgs) parts.push("يحتوي على " + Number(imgCountHint) + " صورة داخل التطبيق");
+          if (extraAudio) parts.push("يحتوي على تعليق صوتي داخل التطبيق");
+          frag.appendChild(el("div", "media-note", parts.join(" • ")));
+        }
+        return frag;
+      }
+
+      function renderStat(label, value) {
+        const box = el("div", "stat-box");
+        box.appendChild(el("p", "stat-val", String(Number.isFinite(Number(value)) ? Number(value) : 0)));
+        box.appendChild(el("p", "stat-lbl", label));
+        return box;
+      }
+
+      function renderPost(data) {
+        clearNode(viewer);
+        const header = el("div", "header-row");
+        const author = data.author || "عضو Bery";
+        header.appendChild(renderAvatar(author, data.avatar));
+        const info = el("div");
+        info.appendChild(el("p", "author-name", author));
+        const meta = el("div", "meta-row");
+        if (data.country) meta.appendChild(el("span", "chip", String(data.country).toUpperCase()));
+        if (data.source === "Firebase") meta.appendChild(el("span", "source-chip", "مباشر من Firebase"));
+        const tsStr = formatTime(data.ts);
+        if (tsStr) meta.appendChild(el("span", "", tsStr));
+        info.appendChild(meta);
+        header.appendChild(info);
+        viewer.appendChild(header);
+
+        if (data.subject) viewer.appendChild(el("h2", "subject", String(data.subject)));
+        if (data.content) viewer.appendChild(el("p", "content", String(data.content)));
+        viewer.appendChild(renderMedia(data.images, data.audios, data.imgCount, data.hasAudio));
+
+        const stats = el("div", "stats");
+        stats.appendChild(renderStat("إشعالات", data.reactions));
+        stats.appendChild(renderStat("ردود", data.replies));
+        viewer.appendChild(stats);
+      }
+
+      function renderProfile(data) {
+        clearNode(viewer);
+        const name = data.name || "عضو Bery";
+        const header = el("div", "header-row");
+        header.appendChild(renderAvatar(name, data.avatar));
+        const info = el("div");
+        info.appendChild(el("p", "author-name", name));
+        const meta = el("div", "meta-row");
+        if (data.username) meta.appendChild(el("span", "", "@" + String(data.username).replace(/^@/, "")));
+        if (data.country) meta.appendChild(el("span", "chip", String(data.country).toUpperCase()));
+        if (data.source === "Firebase") meta.appendChild(el("span", "source-chip", "مباشر من Firebase"));
+        info.appendChild(meta);
+        header.appendChild(info);
+        viewer.appendChild(header);
+
+        const stats = el("div", "stats");
+        stats.appendChild(renderStat("منشورات", data.posts));
+        stats.appendChild(renderStat("ردود", data.replies));
+        stats.appendChild(renderStat("إشعالات", data.reactions));
+        viewer.appendChild(stats);
+
+        const list = Array.isArray(data.recent) ? data.recent : [];
+        if (list.length > 0) {
+          viewer.appendChild(el("h2", "subject", "المنشورات والوسائط"));
+          list.forEach((item) => {
+            const card = el("article", "recent-item");
+            if (item.subject) card.appendChild(el("h3", "", String(item.subject)));
+            if (item.content) card.appendChild(el("p", "", String(item.content)));
+            card.appendChild(renderMedia(item.images, item.audios, item.imgCount, item.hasAudio));
+            card.appendChild(el("div", "meta-row", "إشعالات: " + (Number(item.reactions) || 0) + " • ردود: " + (Number(item.replies) || 0)));
+            viewer.appendChild(card);
+          });
+        }
+      }
+
+      function renderHome(docs) {
+        clearNode(viewer);
+        viewer.appendChild(el("h2", "subject", "منصة Bery — عرض عشوائي للمشاهدة فقط"));
+        if (docs && docs.length > 0) {
+          docs.forEach((d) => {
+            const media = Array.isArray(d.media) ? d.media : [];
+            const card = el("article", "recent-item");
+            card.appendChild(el("div", "author-name", d.authorName || "عضو Bery"));
+            if (d.subject) card.appendChild(el("h3", "", String(d.subject)));
+            if (d.content) card.appendChild(el("p", "", String(d.content)));
+            card.appendChild(
+              renderMedia(
+                media.filter((m) => m && m.type === "image" && m.url).map((m) => m.url),
+                media.filter((m) => m && m.type === "audio" && m.url).map((m) => ({ url: m.url, name: m.name || "تعليق صوتي" })),
+                0,
+                false
+              )
+            );
+            card.appendChild(el("div", "meta-row", "إشعالات: " + (Number(d.reactionsCount) || 0) + " • ردود: " + (Number(d.repliesCount) || 0)));
+            viewer.appendChild(card);
+          });
+        } else {
+          viewer.appendChild(
+            el("p", "content", "افتح أي رابط منشور أو حساب تتم مشاركته من تطبيق Bery لعرضه والوسائط المرفقة به مباشرةً هنا للمشاهدة فقط، أو سينقلك تلقائياً إلى التطبيق إذا كان مثبتاً على جهازك.")
+          );
+          const stats = el("div", "stats");
+          stats.appendChild(renderStat("وضع العرض", 1));
+          stats.appendChild(renderStat("التفاعل", 0));
+          viewer.appendChild(stats);
+        }
+      }
+
+      async function boot() {
+        const params = new URLSearchParams(window.location.search);
+        const postId = params.get("post");
+        const userId = params.get("user");
+        const hashData = decodeHashData();
+
+        if (postId) {
+          setupAppHandoff("post", postId);
+          try {
+            const live = await fetchFirestorePost(postId);
+            renderPost(live);
+            return;
+          } catch (_) {
+            if (hashData && hashData.kind === "post") {
+              renderPost(hashData);
+              return;
+            }
+            renderPost({
+              author: "Bery",
+              subject: "منشور مشارَك",
+              content: "معرّف المنشور: " + postId + ". لعرض المنشور كاملاً، افتحه داخل تطبيق Bery أو اسمح بالقراءة العامة لـ posts في قواعد Firestore.",
+              reactions: 0,
+              replies: 0,
+            });
+            return;
+          }
+        }
+
+        if (userId) {
+          setupAppHandoff("profile", userId);
+          try {
+            const liveProf = await fetchFirestoreProfile(userId);
+            renderProfile(liveProf);
+            return;
+          } catch (_) {
+            if (hashData && hashData.kind === "profile") {
+              renderProfile(hashData);
+              return;
+            }
+            renderProfile({
+              name: "حساب Bery",
+              posts: 0,
+              replies: 0,
+              reactions: 0,
+            });
+            return;
+          }
+        }
+
+        if (hashData && hashData.kind === "post") {
+          setupAppHandoff("post", hashData.id || "");
+          renderPost(hashData);
+          return;
+        }
+        if (hashData && hashData.kind === "profile") {
+          setupAppHandoff("profile", hashData.id || "");
+          renderProfile(hashData);
+          return;
+        }
+
+        try {
+          const latest = await fetchFirestoreLatestPosts();
+          renderHome(latest);
+        } catch (_) {
+          renderHome([]);
+        }
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>

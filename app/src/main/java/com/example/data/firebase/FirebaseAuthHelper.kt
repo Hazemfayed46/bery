@@ -9,6 +9,9 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
+import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -21,6 +24,7 @@ import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -48,18 +52,18 @@ fun attemptAutoSignIn(
   onAuthSuccess: () -> Unit,
   onUnauthenticated: () -> Unit,
   scope: CoroutineScope,
-) {
+): Job? {
   if (Firebase.auth.currentUser != null) {
     onAuthSuccess()
-    return
+    return null
   }
-  val activity = context.findActivity() ?: run { onUnauthenticated(); return }
+  val activity = context.findActivity() ?: run { onUnauthenticated(); return null }
   val clientId =
     try {
       context.getString(R.string.default_web_client_id)
     } catch (_: Exception) {
       onUnauthenticated()
-      return
+      return null
     }
   val googleIdOption =
     GetGoogleIdOption.Builder()
@@ -68,7 +72,7 @@ fun attemptAutoSignIn(
       .setAutoSelectEnabled(true)
       .build()
   val request = GetCredentialRequest.Builder().addCredentialOption(googleIdOption).build()
-  scope.launch {
+  return scope.launch {
     try {
       val cred = credentialManager.getCredential(activity, request).credential
       if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
@@ -92,7 +96,7 @@ fun onGoogleSignInClicked(
   onAuthSuccess: () -> Unit,
   onAuthError: (String) -> Unit,
   scope: CoroutineScope,
-  onAuthCancelled: () -> Unit = {},
+  onAuthCancelled: (String?) -> Unit = {},
 ) {
   val activity =
     context.findActivity()
@@ -111,7 +115,19 @@ fun onGoogleSignInClicked(
   val request = GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
   scope.launch {
     try {
-      val cred = credentialManager.getCredential(activity, request).credential
+      val cred =
+        try {
+          credentialManager.getCredential(activity, request).credential
+        } catch (_: NoCredentialException) {
+          val fallbackOption =
+            GetGoogleIdOption.Builder()
+              .setFilterByAuthorizedAccounts(false)
+              .setServerClientId(clientId)
+              .setAutoSelectEnabled(false)
+              .build()
+          val fallbackRequest = GetCredentialRequest.Builder().addCredentialOption(fallbackOption).build()
+          credentialManager.getCredential(activity, fallbackRequest).credential
+        }
       if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
         val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
         Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
@@ -121,9 +137,20 @@ fun onGoogleSignInClicked(
       }
     } catch (e: GetCredentialCancellationException) {
       Log.w("Auth", "Google Sign-In cancelled or dismissed: ${e.message}", e)
-      onAuthCancelled()
+      onAuthCancelled(e.message)
     } catch (e: CancellationException) {
       throw e
+    } catch (e: NoCredentialException) {
+      Log.w("Auth", "No Google credentials available: ${e.message}", e)
+      onAuthError(
+        "لا يوجد حساب Google متاح للدخول على هذا الجهاز، أو أن بصمة التوقيع (SHA-1) لهذه النسخة غير مسجلة في Firebase."
+      )
+    } catch (e: GetCredentialProviderConfigurationException) {
+      Log.e("Auth", "Credential provider missing/outdated", e)
+      onAuthError("يرجى تحديث خدمات Google Play على هاتفك ثم المحاولة مجدداً.")
+    } catch (e: GetCredentialException) {
+      Log.e("Auth", "CredentialManager error: ${e.type} - ${e.message}", e)
+      onAuthError("تعذر تسجيل الدخول عبر Google: ${e.localizedMessage ?: e.type}")
     } catch (e: Exception) {
       Log.e("Auth", "Google Sign-In failed", e)
       onAuthError(e.localizedMessage ?: "فشل تسجيل الدخول بحساب Google")

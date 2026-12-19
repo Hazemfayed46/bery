@@ -1,4 +1,4 @@
-name: Build bery APK
+name: Build Bery APK
 
 on:
   workflow_dispatch:
@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build bery (Debug APK)
+    name: Build Bery (Debug APK)
     runs-on: ubuntu-latest
 
     steps:
@@ -190,7 +190,7 @@ jobs:
             cp "$PKG_FILE" "$ASSET_PATH"
             gh release create "build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}" "$ASSET_PATH" \
               --target "${GITHUB_SHA}" \
-              --title "bery #${GITHUB_RUN_NUMBER}" \
+              --title "Bery #${GITHUB_RUN_NUMBER}" \
               --notes "Built automatically by CTA APK BUILD" \
               --latest
           fi

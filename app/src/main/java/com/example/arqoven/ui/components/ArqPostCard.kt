@@ -662,15 +662,15 @@ fun ArqPostCard(
           )
         }
 
-        // Share button
+        // Share button (read-only view via vayval.xo.je)
         IconButton(
           onClick = {
-            val targetId = post.parentId ?: post.id
+            val shareUrl = com.example.arqoven.util.BeryShareLinks.buildPostShareUrl(post)
             val shareText = buildString {
               if (post.subject.isNotBlank()) appendLine(post.subject)
-              appendLine(post.content)
-              appendLine("- ${post.authorName} on bery")
-              append("https://ais-pre-flqiqivizd4ppros7estwg-1048168244493.europe-west2.run.app/?post=$targetId")
+              appendLine(post.content.take(240))
+              appendLine("— ${post.authorName} على Bery (مشاهدة فقط)")
+              append(shareUrl)
             }
             val send =
               Intent(Intent.ACTION_SEND).apply {

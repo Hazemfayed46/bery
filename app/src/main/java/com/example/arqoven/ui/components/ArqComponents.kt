@@ -188,28 +188,28 @@ fun ArqovenBrandHeader(
       Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
         val wordmarkBrush =
           Brush.linearGradient(
-            colors = listOf(ArqAmber, ArqAzureLight, ArqAmber),
+            colors = listOf(Color(0xFF38BDF8), Color(0xFF2F81F7), Color(0xFF10B981)),
             start = Offset(shimmer * 220f - 100f, 0f),
             end = Offset(shimmer * 220f + 160f, 0f),
           )
         Text(
-          text = "bery",
+          text = "Bery",
           style =
             TextStyle(
               brush = wordmarkBrush,
               fontFamily = JetBrainsMonoFamily,
               fontWeight = FontWeight.ExtraBold,
               fontSize = if (compact) 21.sp else 26.sp,
-              letterSpacing = 2.5.sp,
+              letterSpacing = 1.5.sp,
             ),
         )
         if (!compact) {
           Text(
-            text = "COMMUNITY FORUM",
+            text = "BY ARQOVEN",
             fontFamily = JetBrainsMonoFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = 8.5.sp,
-            letterSpacing = 2.4.sp,
+            letterSpacing = 2.2.sp,
             color = ArqAzure,
           )
         }
@@ -224,15 +224,59 @@ fun BeryOriginalLotusLogo(size: Dp = 48.dp) {
   Surface(
     color = Color.Black,
     shape = CircleShape,
-    border = BorderStroke(1.2.dp, ArqAzureLight.copy(alpha = 0.55f)),
+    border = BorderStroke(1.2.dp, Color(0xFF2F81F7).copy(alpha = 0.7f)),
     modifier = Modifier.size(size),
   ) {
     Image(
-      painter = painterResource(id = R.drawable.bery_three_feathers_logo_1797627476454),
-      contentDescription = "شعار bery",
+      painter = painterResource(id = R.drawable.bery_blue_cherries_v2_1797716218114),
+      contentDescription = "شعار Bery",
       contentScale = ContentScale.Crop,
       modifier = Modifier.fillMaxSize().clip(CircleShape),
     )
+  }
+}
+
+@Composable
+fun ArqovenCompanyBadge(
+  compact: Boolean = false,
+  modifier: Modifier = Modifier,
+) {
+  Row(
+    modifier = modifier,
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
+  ) {
+    Surface(
+      color = Color.White,
+      shape = RoundedCornerShape(if (compact) 8.dp else 12.dp),
+      border = BorderStroke(1.dp, HairlineBorder),
+      modifier = Modifier.size(if (compact) 30.dp else 44.dp),
+    ) {
+      Image(
+        painter = painterResource(id = R.drawable.ic_arqoven_emblem),
+        contentDescription = "شعار شركة ARQOVEN",
+        contentScale = ContentScale.Fit,
+        modifier = Modifier.fillMaxSize().padding(if (compact) 3.dp else 4.dp),
+      )
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+      Text(
+        text = "ARQOVEN",
+        color = Color(0xFFE6EDF3),
+        fontFamily = JetBrainsMonoFamily,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = if (compact) 12.sp else 16.sp,
+        letterSpacing = if (compact) 2.sp else 3.sp,
+      )
+      Text(
+        text = if (compact) "TECHNOLOGY GROUP" else "TECHNOLOGY · SYSTEMS · INNOVATION",
+        color = ArqAzureLight,
+        fontFamily = JetBrainsMonoFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = if (compact) 8.sp else 9.sp,
+        letterSpacing = 1.4.sp,
+      )
+    }
   }
 }
 

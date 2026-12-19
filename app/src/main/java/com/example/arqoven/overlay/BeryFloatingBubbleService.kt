@@ -181,7 +181,7 @@ class BeryFloatingBubbleService : Service() {
       }
     val logo =
       ImageView(this).apply {
-        setImageResource(R.drawable.bery_three_feathers_logo_1797627476454)
+        setImageResource(R.drawable.bery_blue_cherries_v2_1797716218114)
         scaleType = ImageView.ScaleType.CENTER_CROP
         setPadding(dp(7), dp(7), dp(7), dp(7))
       }

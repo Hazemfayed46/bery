@@ -45,7 +45,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="https"
-                    android:host="ais-pre-flqiqivizd4ppros7estwg-1048168244493.europe-west2.run.app" />
+                    android:host="vayval.xo.je" />
             </intent-filter>
         </activity>
 

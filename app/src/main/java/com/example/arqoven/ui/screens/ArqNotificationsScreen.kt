@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -78,6 +79,8 @@ fun ArqNotificationsScreen(
   onOpenBubbleSettings: () -> Unit,
   onRefreshFeed: () -> Unit = {},
   onOpenMessages: () -> Unit = {},
+  isGuest: Boolean = false,
+  onRequestSignIn: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val hasUnread = notifications.any { !it.isReadFlag }
@@ -156,11 +159,34 @@ fun ArqNotificationsScreen(
       }
 
       if (notifications.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-          Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(modifier = Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
+          Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(Icons.Outlined.NotificationsNone, null, tint = TextMuted, modifier = Modifier.size(52.dp))
-            Text("لا توجد إشعارات من المؤيَّدين حالياً", color = TextSecondary, style = MaterialTheme.typography.titleMedium)
-            Text("اضغط على «تأييد» عند أي كاتب لتصلك إشعارات منشوراته ووسائطه وردوده فقط.", color = TextMuted, fontSize = 12.sp)
+            Text(
+              text = if (isGuest) "الدائرة ومتصفح الإشعارات متاحان لك" else "لا توجد إشعارات من المؤيَّدين حالياً",
+              color = TextSecondary,
+              style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+              text =
+                if (isGuest) {
+                  "يمكنك تشغيل الدائرة العائمة ومتصفح الإشعارات من الأزرار أعلاه، وسجّل الدخول لتصلك تنبيهات المؤيَّدين المباشرة."
+                } else {
+                  "اضغط على «تأييد» عند أي كاتب لتصلك إشعارات منشوراته ووسائطه وردوده فقط."
+                },
+              color = TextMuted,
+              fontSize = 12.sp,
+            )
+            if (isGuest) {
+              Button(
+                onClick = onRequestSignIn,
+                colors = ButtonDefaults.buttonColors(containerColor = ArqAmber),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.padding(top = 6.dp).testTag("notif_guest_sign_in_button"),
+              ) {
+                Text("تسجيل الدخول لتفعيل التنبيهات المباشرة", fontWeight = FontWeight.Bold)
+              }
+            }
           }
         }
       } else {
